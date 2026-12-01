@@ -1,7 +1,7 @@
 // --- app.js ---
 // NUEVO: Registro de versión del archivo
 window.APP_VERSIONS = window.APP_VERSIONS || {};
-window.APP_VERSIONS.app = '2.25.0'; // 4 nov: cabecera del editor con dónde está el plato (categoría › subcategoría · ID) y mayúscula inicial al salir del campo del nombre. 2.24.0: 3 nov (7): plato nuevo en una categoría sin subcategorías puede usar todo su rango (antes solo +99). 2.23.0: 3 nov (6): croquetas e imagen inicial del plato según la estructura de datos.json (categorias.js). 2.22.0: // NUEVO (3 nov, 5): antes de traducir del español (Generar opciones en inglés) pide revisar los alérgenos (la Info se genera con ellos). 2.21.0: NUEVO (3 nov, 4): la Info ES/EN se adelanta EN SEGUNDO PLANO en cuanto se elige el inglés (y al pulsar traducir al resto), en paralelo con la traducción; al pulsar "Generar Info y Aplicar" se reutiliza si el nombre/alérgenos no han cambiado (o se espera a que termine). 2.20.0: NUEVO (3 nov, 3): traducciones con el mismo aviso que la Info (tenis + contador + nota según nº de idiomas) y botón Cancelar en ambos; si Gemini está saturado (503/429) se reintenta solo (varias rondas con espera) en vez de dar error; casillas en la lista para eliminar varios platos a la vez. 2.19.0: NUEVO (3 nov, 2): botón "Generar Info y Aplicar Cambios"; la Info (ES/EN + resto de idiomas) se ve como UN solo proceso con contador de tiempo, sin opción de segundo plano; solo en los idiomas elegidos (🌐 Idiomas). 2.18.0: mismo app.js para v3 y Club House (estándar); precio de 1/2 ración (antes solo Club House); nombre con la primera letra en mayúscula al aplicar el plato y en "¿Quisiste decir…?"; animación de tenis a pantalla completa mientras se genera la Info del plato abierto (botón "Seguir en segundo plano"). Anterior 2.17.0: // NUEVO (30 oct): esVino vía esIdVino() (13000-14999) para no tratar la Hoja Postres 16xxx como vino. Anterior 2.16.0: // NUEVO (22 sept, parte 2): fix "se queda regenerando la Info al tocar solo el precio", causa nº2. La v2.15.0 ya arregló que INFO_HASH_FICHA se guardara de verdad en la hoja (ver esa entrada de versión más abajo en el historial), pero seguía fallando en pruebas reales: fetchYParsearDatos() (la función que carga los platos al abrir/recargar el editor) leía SIEMPRE getCsvUrl(modo) -- la copia "publicar en la web" que Google cachea varios minutos -- así que justo después de guardar, recargar el editor devolvía una foto vieja de la hoja sin la huella (ni a veces sin la Info) recién guardada, y cualquier "Aplicar Cambios" volvía a disparar una regeneración completa con IA creyendo que nunca se había generado nada. Ahora fetchYParsearDatos() usa PRIMERO el endpoint EN VIVO de Código.gs (?accion=csv, sin caché de Google de por medio, misma vía que ya usaba servirCsvEnVivo() para "Sincronizar"), cayendo de vuelta al CSV publicado solo si esa petición fallara.
+window.APP_VERSIONS.app = '2.26.0'; // 1 dic: clic en «ID … | precio€» de la lista = ventanita para cambiar solo el precio (y ½ ración si la tiene): Aplicar o 💾 Guardar en la web (Intro). 2.25.0: 4 nov: cabecera del editor con dónde está el plato (categoría › subcategoría · ID) y mayúscula inicial al salir del campo del nombre. 2.24.0: 3 nov (7): plato nuevo en una categoría sin subcategorías puede usar todo su rango (antes solo +99). 2.23.0: 3 nov (6): croquetas e imagen inicial del plato según la estructura de datos.json (categorias.js). 2.22.0: // NUEVO (3 nov, 5): antes de traducir del español (Generar opciones en inglés) pide revisar los alérgenos (la Info se genera con ellos). 2.21.0: NUEVO (3 nov, 4): la Info ES/EN se adelanta EN SEGUNDO PLANO en cuanto se elige el inglés (y al pulsar traducir al resto), en paralelo con la traducción; al pulsar "Generar Info y Aplicar" se reutiliza si el nombre/alérgenos no han cambiado (o se espera a que termine). 2.20.0: NUEVO (3 nov, 3): traducciones con el mismo aviso que la Info (tenis + contador + nota según nº de idiomas) y botón Cancelar en ambos; si Gemini está saturado (503/429) se reintenta solo (varias rondas con espera) en vez de dar error; casillas en la lista para eliminar varios platos a la vez. 2.19.0: NUEVO (3 nov, 2): botón "Generar Info y Aplicar Cambios"; la Info (ES/EN + resto de idiomas) se ve como UN solo proceso con contador de tiempo, sin opción de segundo plano; solo en los idiomas elegidos (🌐 Idiomas). 2.18.0: mismo app.js para v3 y Club House (estándar); precio de 1/2 ración (antes solo Club House); nombre con la primera letra en mayúscula al aplicar el plato y en "¿Quisiste decir…?"; animación de tenis a pantalla completa mientras se genera la Info del plato abierto (botón "Seguir en segundo plano"). Anterior 2.17.0: // NUEVO (30 oct): esVino vía esIdVino() (13000-14999) para no tratar la Hoja Postres 16xxx como vino. Anterior 2.16.0: // NUEVO (22 sept, parte 2): fix "se queda regenerando la Info al tocar solo el precio", causa nº2. La v2.15.0 ya arregló que INFO_HASH_FICHA se guardara de verdad en la hoja (ver esa entrada de versión más abajo en el historial), pero seguía fallando en pruebas reales: fetchYParsearDatos() (la función que carga los platos al abrir/recargar el editor) leía SIEMPRE getCsvUrl(modo) -- la copia "publicar en la web" que Google cachea varios minutos -- así que justo después de guardar, recargar el editor devolvía una foto vieja de la hoja sin la huella (ni a veces sin la Info) recién guardada, y cualquier "Aplicar Cambios" volvía a disparar una regeneración completa con IA creyendo que nunca se había generado nada. Ahora fetchYParsearDatos() usa PRIMERO el endpoint EN VIVO de Código.gs (?accion=csv, sin caché de Google de por medio, misma vía que ya usaba servirCsvEnVivo() para "Sincronizar"), cayendo de vuelta al CSV publicado solo si esa petición fallara.
 
 console.group("%c[Editor] Inicializando sistema de control...", "color: orange; font-weight: bold;");
 
@@ -645,7 +645,7 @@ function renderPlatoItemHtml(p) {
             <div style="font-size: 0.7rem; color: #7f8c8d; margin-top: 4px; display: flex; gap: 10px; align-items: center;">${htmlCarpetaPC} ${htmlImagenPC}</div>
         </div>
         <div class="plato-meta-footer">
-            <div><small>ID ${p.id} | ${p.precio}€${(p.precioMedia && parseFloat(p.precioMedia) > 0) ? ` | 1/2: ${p.precioMedia}€` : ''}</small></div>
+            <div><small class="precio-rapido" title="Clic para cambiar el precio" style="cursor: pointer; border-bottom: 1px dotted #95a5a6;" onclick="event.stopPropagation(); abrirPrecioRapido(${p.id})">ID ${p.id} | ${p.precio}€${(p.precioMedia && parseFloat(p.precioMedia) > 0) ? ` | 1/2: ${p.precioMedia}€` : ''}</small></div>
             <div style="display: flex; align-items: center; gap: 15px;">
                 <button class="btn-config" onclick="abrirEditor(${p.id})">⚙️</button>
                 <label class="switch-container">
@@ -656,6 +656,104 @@ function renderPlatoItemHtml(p) {
         </div>
     </div>`;
 }
+
+// ==== PRECIO RÁPIDO (app 2.26.0, 1 dic) ====
+// Clic en «ID 1001 | 15.00€» de la lista: ventanita solo con el precio (y ½ ración si el plato la
+// tiene). «Aplicar» = queda pendiente como cualquier cambio (GUARDAR CAMBIOS EN WEB); «💾 Guardar en
+// la web» (Intro) = aplicar + enviarAlExcel(), la vía normal del editor. Esc / Cancelar = nada.
+function leerPrecioRapido(v, vacioVale) {
+    v = String(v == null ? '' : v).trim().replace('€', '').replace(',', '.').trim();
+    if (v === '') return vacioVale ? '' : null;
+    if (!/^\d+(\.\d+)?$/.test(v)) return null;
+    return parseFloat(v).toFixed(2);
+}
+function cerrarPrecioRapido() {
+    const v = document.getElementById('precio-rapido-capa');
+    if (v) v.remove();
+    document.removeEventListener('keydown', teclaPrecioRapido, true);
+}
+function teclaPrecioRapido(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrarPrecioRapido(); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); aplicarPrecioRapido(true); }
+}
+function abrirPrecioRapido(id) {
+    const p = datosLocales.find(x => x.id === id);
+    if (!p) return;
+    cerrarPrecioRapido();
+    const tieneMedia = !!(p.precioMedia && parseFloat(p.precioMedia) > 0);
+    const capa = document.createElement('div');
+    capa.id = 'precio-rapido-capa';
+    capa.dataset.id = id;
+    capa.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;';
+    capa.addEventListener('mousedown', e => { if (e.target === capa) cerrarPrecioRapido(); });
+    const caja = document.createElement('div');
+    caja.style.cssText = 'background:#fff;border-radius:12px;padding:18px 20px;min-width:300px;max-width:92vw;box-shadow:0 10px 30px rgba(0,0,0,.3);font-family:inherit;';
+    const titulo = document.createElement('div');
+    titulo.style.cssText = 'font-weight:700;margin-bottom:4px;';
+    titulo.textContent = '💶 ' + (String(p.es || '').split('//')[0].trim() || ('ID ' + id));
+    const sub = document.createElement('div');
+    sub.style.cssText = 'font-size:.8rem;color:#7f8c8d;margin-bottom:12px;';
+    sub.textContent = 'ID ' + id;
+    caja.append(titulo, sub);
+    const campo = (etq, idCampo, valor) => {
+        const l = document.createElement('label');
+        l.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;';
+        const t = document.createElement('span'); t.textContent = etq;
+        const i = document.createElement('input');
+        i.id = idCampo; i.type = 'text'; i.inputMode = 'decimal'; i.value = valor || '';
+        i.style.cssText = 'width:110px;padding:6px 8px;border:2px solid #ccc;border-radius:6px;font-size:1.1rem;text-align:right;';
+        i.addEventListener('input', () => { i.style.borderColor = '#ccc'; });
+        l.append(t, i); caja.append(l); return i;
+    };
+    const iPrecio = campo('Precio (€)', 'precio-rapido-precio', p.precio);
+    if (tieneMedia) campo('½ ración (€)', 'precio-rapido-media', p.precioMedia);
+    const aviso = document.createElement('div');
+    aviso.id = 'precio-rapido-aviso';
+    aviso.style.cssText = 'color:#c0392b;font-size:.85rem;min-height:1.1em;';
+    caja.append(aviso);
+    const botones = document.createElement('div');
+    botones.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap;';
+    const boton = (txt, fondo, fn) => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = txt;
+        b.style.cssText = 'padding:8px 12px;border:none;border-radius:6px;cursor:pointer;color:#fff;background:' + fondo + ';';
+        b.onclick = fn; botones.append(b); return b;
+    };
+    boton('Cancelar', '#95a5a6', cerrarPrecioRapido);
+    boton('Aplicar', '#2980b9', () => aplicarPrecioRapido(false)).title = 'Queda pendiente: se sube con GUARDAR CAMBIOS EN WEB';
+    boton('💾 Guardar en la web', '#27ae60', () => aplicarPrecioRapido(true)).title = 'Intro';
+    caja.append(botones);
+    capa.append(caja);
+    document.body.append(capa);
+    document.addEventListener('keydown', teclaPrecioRapido, true);
+    iPrecio.focus(); iPrecio.select();
+}
+function aplicarPrecioRapido(guardar) {
+    const capa = document.getElementById('precio-rapido-capa');
+    if (!capa) return false;
+    const p = datosLocales.find(x => x.id === Number(capa.dataset.id));
+    if (!p) { cerrarPrecioRapido(); return false; }
+    const iP = document.getElementById('precio-rapido-precio'), iM = document.getElementById('precio-rapido-media');
+    const aviso = document.getElementById('precio-rapido-aviso');
+    const precio = leerPrecioRapido(iP.value, false);
+    if (precio === null) { iP.style.borderColor = '#c0392b'; aviso.textContent = 'Precio no válido (ej.: 15 o 15,50).'; iP.focus(); return false; }
+    let media = p.precioMedia || '';
+    if (iM) {
+        media = leerPrecioRapido(iM.value, true);
+        if (media === null) { iM.style.borderColor = '#c0392b'; aviso.textContent = '½ ración no válida (vacío = sin ½ ración).'; iM.focus(); return false; }
+    }
+    const cambia = precio !== p.precio || media !== (p.precioMedia || '');
+    cerrarPrecioRapido();
+    if (cambia) {
+        p.precio = precio;
+        p.precioMedia = media;
+        window.hayCambiosSinGuardar = true;
+        renderizar();
+    }
+    if (guardar && window.hayCambiosSinGuardar) enviarAlExcel();
+    return cambia;
+}
+window.abrirPrecioRapido = abrirPrecioRapido;
+// ==== FIN PRECIO RÁPIDO ====
 
 function renderizar() {
     let h = "";
