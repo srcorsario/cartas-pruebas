@@ -1,9 +1,11 @@
 {
   "formato": 1,
   "conjuntos": {
-    "50446c0a4046": [{"id":"12001","es":"Boquerones en vinagre","en":"Marinated White Anchovies","p":"1.50","m":"","a":[]}]
+    "50446c0a4046": [{"id":"12001","es":"Boquerones en vinagre","en":"Marinated White Anchovies","p":"1.50","m":"","a":[]}],
+    "f88da0ab368e": [{"id":"12001","es":"Boquerones en vinagre","en":"Marinated White Anchovies","p":"2.50","m":"","a":[]}]
   },
   "cambios": [
-    {"t":"2026-12-01T19:27:46.103Z","c":"50446c0a4046","b":"a06a769f4826d76200163587e2ad0def1489158c","n":1}
+    {"t":"2026-12-01T19:27:46.103Z","c":"50446c0a4046","b":"a06a769f4826d76200163587e2ad0def1489158c","n":1},
+    {"t":"2026-12-01T19:37:30.179Z","c":"f88da0ab368e","b":"0d5b14dd3c48dfe03bc47115c84c5a3f903fc5c8","n":1}
   ]
 }
