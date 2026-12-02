@@ -1,0 +1,17 @@
+{
+  "formato": 1,
+  "iteraciones": 310000,
+  "secreto": {
+    "iv": "tpz4DUBkqu4YK4y/ojPBeA==",
+    "datos": "Ny4sf9nI7t5gJMAOJNL9F7bEgKE1EWemJbe8Ga\u002BfjfdNqN1Rt8X3dTvyjUMuB1havoe5ZewZGMrYYM9KrgOLzEa2pRD/NFGqhQX/po1mWbRVMtGwj45X9SO02a2N4x/MBvvUSc0mdDxkHYU8t3RXHwVRiXrAR8eocZZHaYGVpbk=",
+    "mac": "FW6gkECn8s1RrSFy9qJ0lEfD\u002BClVTf212Ux2\u002BA49nnY="
+  },
+  "usuarios": {
+    "pescador": {
+      "sal": "9BhLqWW72gu2m8t9oftGAw==",
+      "iv": "13TeGE2IDZmu9CUY9o7IbA==",
+      "datos": "MhzukLZDt6RyxTlDWVGPeaCCG26A/Fp/ukEw7tVielHO2bw4MGCnoo7CMgT6Sn49I65ALhnWUFkCOys11AKqENXK1bTWwASbHGjfYkIzlQo=",
+      "mac": "pnCz/qp2cjvMvCzfhFZXrTdtGI80T2MnmxNRYFDUwIo="
+    }
+  }
+}
