@@ -17,7 +17,7 @@
 (function () {
     'use strict';
     window.APP_VERSIONS = window.APP_VERSIONS || {};
-    window.APP_VERSIONS.menuDia = '1.1.0'; // 23 dic: solo se traduce lo que falta, colores a elegir (marrón de serie), subrayar secciones, recuadro de tamaño fijo, platos repetidos se rellenan solos y confirmación de alérgenos por cocina. 1.0.0: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
+    window.APP_VERSIONS.menuDia = '1.3.0'; // 23 dic: logo arriba, el del Menú Especial, con casilla para quitarlo. 1.2.0: precio (casilla, sin él de serie) y línea de bebida («Bebida no incluida» de serie, editable). 1.1.0: solo se traduce lo que falta, colores a elegir (marrón de serie), subrayar secciones, recuadro de tamaño fijo, platos repetidos se rellenan solos y confirmación de alérgenos por cocina. 1.0.0: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
 
     const S = window.EDITOR_SITIO || null;
     const $ = (id) => document.getElementById(id);
@@ -32,7 +32,13 @@
         colorSeccionEn: [VERDE, 'Secciones EN'], colorBorde: [VERDE, 'Borde'], colorForma: [MARRON, 'Fondo inclinado']
     };
     const color = (campo, v) => /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : COLORES[campo][0];
-    const CAMPOS_ESTILO = ['verAlergenos', 'subrayarSecciones', 'fuente', 'tamTitulo', 'tamSeccion', 'tamPlato'].concat(Object.keys(COLORES));
+    const BEBIDAS = [   // la primera, de serie
+        ['Bebida no incluida', 'Drinks not included'],
+        ['Agua incluida (con o sin gas)', 'Water included (still or sparkling)'],
+        ['Agua y copa de vino incluidas', 'Water and a glass of wine included'],
+        ['Bebida incluida', 'Drink included']
+    ];
+    const CAMPOS_ESTILO = ['verLogo', 'verPrecio', 'precio', 'verBebida', 'bebida', 'verAlergenos', 'subrayarSecciones', 'fuente', 'tamTitulo', 'tamSeccion', 'tamPlato'].concat(Object.keys(COLORES));
     const RUTA_ICONOS = () => (typeof PATH_ALERGENOS !== 'undefined' ? PATH_ALERGENOS : 'imagenes/alergenos/');
 
     const estado = { lista: [], pos: -1, menu: null, sucio: false, leido: 0, ocupado: '', error: '', k: 1, cabe: true };
@@ -58,6 +64,9 @@
             verAlergenos: m.verAlergenos !== false, subrayarSecciones: m.subrayarSecciones === true,
             fuente: FUENTES.includes(m.fuente) ? m.fuente : FUENTES[0],
             tamTitulo: tam('tamTitulo', m.tamTitulo), tamSeccion: tam('tamSeccion', m.tamSeccion), tamPlato: tam('tamPlato', m.tamPlato),
+            verLogo: m.verLogo !== false,
+            verPrecio: m.verPrecio === true, precio: txt(m.precio), verBebida: m.verBebida !== false,
+            bebida: m.bebida ? { es: txt(m.bebida.es), en: txt(m.bebida.en), trad: trad(m.bebida) } : { es: BEBIDAS[0][0], en: BEBIDAS[0][1], trad: BEBIDAS[0][0] },
             alergenosOk: { firma: txt((m.alergenosOk || {}).firma), fecha: txt((m.alergenosOk || {}).fecha) },
             secciones: (Array.isArray(m.secciones) ? m.secciones : []).map(s => ({
                 id: txt(s.id) || nuevoId('s'), es: txt(s.es), en: txt(s.en), trad: trad(s),
@@ -67,6 +76,14 @@
                 }))
             }))
         }, colores);
+    }
+    // «25», «25,5», «25.50 €» -> «25 €», «25,50 €»; '' si no es un precio.
+    function precioTxt(v) {
+        let t = String(v).replace(/[€\s]/g, '');
+        if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t)) t = t.replace(/\./g, '');
+        t = t.replace(',', '.');
+        if (!/^\d+(\.\d{1,2})?$/.test(t) || !(Number(t) > 0)) return '';
+        return Number(t).toFixed(2).replace(/\.00$/, '').replace('.', ',') + ' €';
     }
     // ¿Falta traducir? Sin inglés, o el español ya no es el que se tradujo.
     const cambiado = (x) => !!(x.es.trim() && x.en.trim() && x.es.trim() !== x.trad.trim());
@@ -112,6 +129,7 @@
             if (platos.length && s.es.trim() && (todo || pendiente(s))) lista.push({ id: s.id, es: s.es.trim(), seccion: true });
             platos.forEach(p => { if (todo || pendiente(p)) lista.push({ id: p.id, es: p.es.trim() }); });
         });
+        if (m.verBebida && pendiente(m.bebida)) lista.push({ id: 'bebida', es: m.bebida.es.trim() });   // solo si se ha escrito otra frase
         return lista;
     }
     const platoVacio = () => ({ id: nuevoId('p'), es: '', en: '', trad: '', alergenos: [] });
@@ -204,6 +222,10 @@
 .mdh-seccion-titulo .mdh-es { color: var(--c-sec-es); } .mdh-seccion-titulo .mdh-en { color: var(--c-sec-en); }
 .mdh-subrayar .mdh-seccion-titulo .mdh-es, .mdh-subrayar .mdh-seccion-titulo .mdh-en { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.18em; }
 .mdh-barra { color: #999; font-weight: 400; }
+.mdh-logo { display: flex; flex-direction: column; align-items: center; margin-bottom: calc(4mm * var(--k)); line-height: 1.1; font-family: Georgia, 'Times New Roman', serif; }
+.mdh-logo img { height: calc(var(--k) * 12mm); max-width: 90mm; object-fit: contain; } .mdh-logo.mdh-marca img { height: calc(var(--k) * 20mm); }
+.mdh-rn { font-size: calc(var(--k) * 13pt); font-weight: 700; letter-spacing: 0.03em; margin-top: calc(0.8mm * var(--k)); color: #222; }
+.mdh-rn2 { font-size: calc(var(--k) * 9pt); letter-spacing: 0.1em; color: #555; }
 .mdh-titulo { font-size: calc(var(--k) * var(--titulo) * 1pt); font-weight: 700; line-height: 1.15; margin-bottom: calc(6mm * var(--k)); }
 .mdh-seccion { margin-top: calc(7mm * var(--k)); }
 .mdh-seccion-titulo { font-size: calc(var(--k) * var(--seccion) * 1pt); font-weight: 700; line-height: 1.2; margin-bottom: calc(3mm * var(--k)); }
@@ -213,13 +235,28 @@
 .mdh-alergenos { display: flex; justify-content: center; flex-wrap: wrap; gap: 1mm; margin-top: 0.8mm; }
 .mdh-alergenos img { width: 5.5mm; height: 5.5mm; object-fit: contain; }
 .mdh-cod { font-size: 7pt; line-height: 1.2; border: 1px solid #999; border-radius: 1mm; padding: 0.4mm 1mm; color: #444; }
-.mdh-pie { margin: calc(8mm * var(--k)) -7mm 0; font-size: 9pt; line-height: 1.35; color: #555; }
+.mdh-precio { font-size: calc(var(--k) * var(--titulo) * 0.75pt); font-weight: 700; line-height: 1.2; margin-top: calc(5mm * var(--k)); color: var(--c-tit-es); }
+.mdh-bebida { font-size: calc(var(--k) * 11pt); line-height: 1.3; margin-top: calc(2mm * var(--k)); color: #444; }
+.mdh-beb-es { font-weight: 700; color: #222; }
+.mdh-pie { margin: calc(5mm * var(--k)) -7mm 0; font-size: 9pt; line-height: 1.35; color: #555; }
 `;
     function bilingue(es, en) {
         es = es.trim(); en = en.trim();
         if (!es) return en ? '<span class="mdh-en">' + esc(en) + '</span>' : '';
         return '<span class="mdh-es">' + esc(es) + '</span>' +
             (en && en.toLowerCase() !== es.toLowerCase() ? '<span class="mdh-barra"> / </span><span class="mdh-en">' + esc(en) + '</span>' : '');
+    }
+    // El logo del Menú Especial: toro + RAFA NADAL ACADEMY; en las webs con plantilla neutra, el suyo (🏷️ Logos y QR).
+    const logoMarca = () => window.MARCA ? window.MARCA.src('logoMenu') : '';
+    function htmlLogo(m) {
+        if (!m.verLogo) return '';
+        if (window.MARCA) return logoMarca() ? '<div class="mdh-logo mdh-marca"><img src="' + esc(logoMarca()) + '" alt=""></div>' : '';
+        return '<div class="mdh-logo"><img src="logo_bull_RN.png" alt=""><div class="mdh-rn">RAFA NADAL</div><div class="mdh-rn2">ACADEMY</div></div>';
+    }
+    function htmlPrecioBebida(m) {
+        const precio = m.verPrecio ? precioTxt(m.precio) : '', es = m.bebida.es.trim(), en = m.bebida.en.trim();
+        return (precio ? '<div class="mdh-precio">' + esc(precio) + '</div>' : '') +
+            (m.verBebida && (es || en) ? '<div class="mdh-bebida">' + [es && '<span class="mdh-beb-es">' + esc(es) + '</span>', esc(en)].filter(Boolean).join(' / ') + '</div>' : '');
     }
     function htmlHoja(m, k) {
         const secciones = m.secciones.map(s => {
@@ -238,9 +275,9 @@
         const familia = "'" + m.fuente + "', " + (/Montserrat|Arial/.test(m.fuente) ? 'Arial, sans-serif' : 'Georgia, serif');
         return '<div class="mdh-hoja' + (m.subrayarSecciones ? ' mdh-subrayar' : '') + '" style="--k:' + k + ';--titulo:' + m.tamTitulo + ';--seccion:' + m.tamSeccion + ';--plato:' + m.tamPlato + ';--c-tit-es:' + m.colorTituloEs + ';--c-tit-en:' + m.colorTituloEn +
             ';--c-sec-es:' + m.colorSeccionEs + ';--c-sec-en:' + m.colorSeccionEn + ';--c-borde:' + m.colorBorde + ';--c-forma:' + m.colorForma + ';font-family:' + esc(familia) + '">' +
-            '<div class="mdh-marco"><div class="mdh-naranja"></div><div class="mdh-caja">' +
+            '<div class="mdh-marco"><div class="mdh-naranja"></div><div class="mdh-caja">' + htmlLogo(m) +
             (titulo ? '<div class="mdh-titulo">' + titulo + '</div>' : '') + '<div class="mdh-cuerpo">' + secciones + '</div>' +
-            '<div class="mdh-pie">Si usted tiene algún tipo de alergia alimentaria, por favor comuníquelo a nuestro personal.<br>If you have any food allergies, please inform our staff.</div>' +
+            htmlPrecioBebida(m) + '<div class="mdh-pie">Si usted tiene algún tipo de alergia alimentaria, por favor comuníquelo a nuestro personal.<br>If you have any food allergies, please inform our staff.</div>' +
             '</div></div></div>';
     }
     // El marco mide siempre 265 mm: se mide lo que ocuparía el contenido (.mdh-medir = alto libre) y se baja --k hasta que quepa. Sin nada de fuera: también se copia tal cual a la ventana de imprimir.
@@ -258,6 +295,7 @@
     }
     // Icono de alérgeno que no carga: su nombre en texto (la hoja nunca se calla un alérgeno). También va a la ventana de imprimir.
     function enTexto(img) {
+        if (!img.alt) { img.style.display = 'none'; return; }   // el logo
         var t = document.createElement('span');
         t.className = 'mdh-cod'; t.textContent = img.alt;
         if (img.parentNode) img.parentNode.replaceChild(t, img);
@@ -290,6 +328,7 @@
     async function imprimir() {
         const m = estado.menu;
         if (!hayPlatos(m)) { alert('El menú no tiene ningún plato escrito.'); return; }
+        if (m.verPrecio && !precioTxt(m.precio)) { alert('El precio está activado pero ' + (m.precio.trim() ? 'no se entiende: «' + m.precio + '».' : 'está vacío.') + '\n\nEscríbelo (por ejemplo 25 o 25,50) o quita la casilla.'); return; }
         if (m.verAlergenos) {
             if (!(await confirmarCocina(m)) || estado.menu !== m) return;
             pintarTraducir();
@@ -325,6 +364,8 @@
 .md-rejilla { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .md-rejilla .alergeno-btn { flex: 1 1 auto; padding: 8px 9px; white-space: nowrap; }   /* cada casilla, a la medida de su nombre */
 .md-rejilla::after { content: ''; flex: 999 1 0; }
+.md-extra { margin-top: 10px; } .md-extra .md-fila { margin: 4px 0 0 24px; } .md-extra .md-check { margin-top: 0; }
+.md-extra.md-revisar .md-aviso { display: block; margin-left: 24px; } .md-mal input { border-color: #dc2626 !important; background: #fef2f2 !important; }
 .md-cocina { font-size: 12px; font-weight: 700; color: #15803d; } .md-cocina.md-falta { color: #c2410c; }
 .md-colores { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; font-size: 13px; color: #334155; }
 .md-colores label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -389,11 +430,22 @@
             (abiertos.has(p.id) ? '<div class="md-rejilla">' + lista.map(a => '<div class="alergeno-btn' + (p.alergenos.includes(a) ? ' selected' : '') + '" data-ac="alergeno" data-cod="' + esc(a) + '"><img src="' + esc(RUTA_ICONOS() + a) + '.webp" alt=""><span>' + esc(a) + '</span></div>').join('') + '</div>' : '') +
             '</div>';
     }
+    const tipoBebida = (m) => { const i = BEBIDAS.findIndex(b => b[0] === m.bebida.es.trim() && b[1] === m.bebida.en.trim()); return i < 0 ? 'otra' : String(i); };
+    const precioMal = (m) => m.verPrecio && !precioTxt(m.precio);
+    function htmlExtras(m) {   // precio y bebida, al pie del menú
+        return '<div><label class="md-check" style="margin-top:0"><input type="checkbox" data-campo="verPrecio"' + (m.verPrecio ? ' checked' : '') + '> Mostrar el precio</label>' +
+            (m.verPrecio ? '<div class="md-extra"><div class="md-fila">' + campo('Precio (€)', 'precio', m.precio, 'md-precio' + (precioMal(m) ? ' md-mal' : ''), 'type="text" inputmode="decimal" placeholder="25,50" style="max-width:120px"') + '</div></div>' : '') + '</div>' +
+            '<div class="md-extra' + (cambiado(m.bebida) ? ' md-revisar' : '') + '" id="md-bebida"><label class="md-check"><input type="checkbox" data-campo="verBebida"' + (m.verBebida ? ' checked' : '') + '> Mostrar la línea de la bebida</label>' +
+            (m.verBebida ? '<div class="md-fila"><label>Elegir<select data-campo="bebidaTipo">' + BEBIDAS.map((b, i) => '<option value="' + i + '"' + (tipoBebida(m) === String(i) ? ' selected' : '') + '>' + b[0] + '</option>').join('') +
+                '<option value="otra"' + (tipoBebida(m) === 'otra' ? ' selected' : '') + '>✏️ Otro texto</option></select></label>' + campo('Bebida (ES)', 'bebida.es', m.bebida.es) + campo('Bebida (EN)', 'bebida.en', m.bebida.en) + '</div>' : '') +
+            '<div class="md-aviso">✏️ Has cambiado el español: el inglés puede no corresponder.</div></div>';
+    }
     function pintarForm() {
         const m = estado.menu, num = (c, t) => campo(t, c, m[c], 'md-num', 'type="number" min="' + LIMITES[c][0] + '" max="' + LIMITES[c][1] + '"');
         $('md-form').innerHTML = '<datalist id="md-conocidos">' + [...conocidos().values()].map(p => '<option value="' + esc(p.es.trim()) + '">').join('') + '</datalist><div class="md-caja"><div class="md-fila">' + campo('Título (ES)', 'titulo.es', m.titulo.es) + campo('Título (EN)', 'titulo.en', m.titulo.en) + '</div>' +
             '<div class="md-fila" style="margin-top:8px"><label>Fuente<select data-campo="fuente">' + FUENTES.map(f => '<option' + (f === m.fuente ? ' selected' : '') + '>' + f + '</option>').join('') + '</select></label>' +
             num('tamTitulo', 'Letra título') + num('tamSeccion', 'Secciones') + num('tamPlato', 'Platos') + '</div>' +
+            '<label class="md-check"><input type="checkbox" data-campo="verLogo"' + (m.verLogo ? ' checked' : '') + '> Mostrar el logo arriba' + (window.MARCA && !logoMarca() ? ' (esta web aún no tiene: súbelo en 🏷️ Logos y QR)' : '') + '</label>' +
             '<label class="md-check"><input type="checkbox" data-campo="verAlergenos"' + (m.verAlergenos ? ' checked' : '') + '> Mostrar los alérgenos de cada plato en la hoja<span class="md-cocina" id="md-cocina"></span></label>' +
             '<label class="md-check"><input type="checkbox" data-campo="subrayarSecciones"' + (m.subrayarSecciones ? ' checked' : '') + '> Subrayar los títulos de las secciones</label>' +
             '<div class="md-colores"><b>Colores</b>' + Object.keys(COLORES).map(c => '<label><input type="color" data-campo="' + c + '" value="' + m[c] + '">' + COLORES[c][1] + '</label>').join('') +
@@ -401,6 +453,7 @@
             m.secciones.map(s => '<div class="md-caja md-sec" data-s="' + esc(s.id) + '"><div class="md-fila">' + campo('Sección (ES)', 'es', s.es) + campo('Sección (EN)', 'en', s.en) +
                 boton('subir', '↑', 'Subir sección') + boton('bajar', '↓', 'Bajar sección') + boton('quitar', '🗑', 'Quitar sección', 'md-no') + '</div>' +
                 s.platos.map(htmlPlato).join('') + boton('plato', '➕ Plato') + '</div>').join('') +
+            '<div class="md-caja">' + htmlExtras(m) + '</div>' +
             '<div class="md-fila">' + boton('seccion', '➕ Sección') + '<span class="md-hueco"></span><span class="md-fila" id="md-tradcaja"></span></div>';
         pintarTraducir();
     }
@@ -467,6 +520,19 @@
             }
             m.verAlergenos = e.target.checked;
         }
+        else if (c === 'verPrecio' || c === 'verBebida') { m[c] = e.target.checked; return cambio(true); }
+        else if (c === 'precio') { m.precio = v; e.target.closest('label').classList.toggle('md-mal', precioMal(m)); }
+        else if (c === 'bebidaTipo') {
+            if (v === 'otra') { const i = $('md-bebida').querySelector('[data-campo="bebida.es"]'); i.focus(); i.select(); return; }
+            m.bebida = { es: BEBIDAS[v][0], en: BEBIDAS[v][1], trad: BEBIDAS[v][0] };
+            return cambio(true);
+        } else if (c === 'bebida.es' || c === 'bebida.en') {
+            m.bebida[c.slice(7)] = v;
+            if (c === 'bebida.en') m.bebida.trad = m.bebida.es.trim();
+            $('md-bebida').querySelector('select').value = tipoBebida(m);
+            $('md-bebida').classList.toggle('md-revisar', cambiado(m.bebida));
+        }
+        else if (c === 'verLogo') m.verLogo = e.target.checked;
         else if (c === 'subrayarSecciones') m.subrayarSecciones = e.target.checked;
         else if (COLORES[c]) m[c] = color(c, v);
         else if (LIMITES[c]) { const n = Number(v); if (!(n >= LIMITES[c][0] && n <= LIMITES[c][1])) return; m[c] = n; }
@@ -633,7 +699,7 @@
             const b = e.target.closest('[data-m]');
             if (!b) return;
             if (b.dataset.m === 'si') {
-                const porId = {};
+                const porId = { bebida: estado.menu.bebida };
                 estado.menu.secciones.forEach(s => { porId[s.id] = s; s.platos.forEach(p => { porId[p.id] = p; }); });
                 const original = {}; lista.forEach(it => { original[it.id] = it.es; });
                 capa.querySelectorAll('.md-item').forEach(el => {
