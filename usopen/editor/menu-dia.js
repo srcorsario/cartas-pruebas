@@ -1,7 +1,8 @@
 // =========================================================================================
 // menu-dia.js — pestaña "2.2. Menú": menú ES + EN sin precios (entrantes, segundo, postre…) para imprimir en A4.
 // Distinto del Menú Especial (menu-especial.js). Común a todos los editores.
-//   - Se guarda en <web>/menus.json (GitHub): { formato: 1, menus: [ … ] }, uno por línea, por fecha de creación.
+//   - Se guarda en <web>/menus.json (GitHub): { formato: 1, logos: [{id, nombre, datos}], menus: [ … ] }, uno por línea,
+//     por fecha de creación. Los logos cargados del PC van dentro como imagen webp pequeña (data URL).
 //     Al guardar se relee el archivo y se toca SOLO ese menú (otro dispositivo puede haber guardado otro).
 //     publicar.ps1 / Publicar.cs protegen menus.json (no se borra al publicar).
 //   - ◀ ▶ (y teclas ← → Inicio Fin) entre los menús guardados.
@@ -17,7 +18,7 @@
 (function () {
     'use strict';
     window.APP_VERSIONS = window.APP_VERSIONS || {};
-    window.APP_VERSIONS.menuDia = '1.3.0'; // 23 dic: logo arriba, el del Menú Especial, con casilla para quitarlo. 1.2.0: precio (casilla, sin él de serie) y línea de bebida («Bebida no incluida» de serie, editable). 1.1.0: solo se traduce lo que falta, colores a elegir (marrón de serie), subrayar secciones, recuadro de tamaño fijo, platos repetidos se rellenan solos y confirmación de alérgenos por cocina. 1.0.0: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
+    window.APP_VERSIONS.menuDia = '1.4.0'; // 23 dic: logos cargados del PC (se guardan para otros menús), con tamaño y posición; las bebidas incluidas dicen que es una. 1.3.0: logo arriba, el del Menú Especial, con casilla para quitarlo. 1.2.0: precio (casilla, sin él de serie) y línea de bebida («Bebida no incluida» de serie, editable). 1.1.0: solo se traduce lo que falta, colores a elegir (marrón de serie), subrayar secciones, recuadro de tamaño fijo, platos repetidos se rellenan solos y confirmación de alérgenos por cocina. 1.0.0: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
 
     const S = window.EDITOR_SITIO || null;
     const $ = (id) => document.getElementById(id);
@@ -34,14 +35,18 @@
     const color = (campo, v) => /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : COLORES[campo][0];
     const BEBIDAS = [   // la primera, de serie
         ['Bebida no incluida', 'Drinks not included'],
-        ['Agua incluida (con o sin gas)', 'Water included (still or sparkling)'],
-        ['Agua y copa de vino incluidas', 'Water and a glass of wine included'],
-        ['Bebida incluida', 'Drink included']
+        ['1 agua incluida (con o sin gas)', '1 water included (still or sparkling)'],
+        ['1 agua y 1 copa de vino incluidas', '1 water and 1 glass of wine included'],
+        ['1 bebida incluida', '1 drink included']
     ];
-    const CAMPOS_ESTILO = ['verLogo', 'verPrecio', 'precio', 'verBebida', 'bebida', 'verAlergenos', 'subrayarSecciones', 'fuente', 'tamTitulo', 'tamSeccion', 'tamPlato'].concat(Object.keys(COLORES));
+    // Las frases de la 1.2.0 no decían cuántas: los menús guardados con ellas pasan a la nueva.
+    const BEBIDAS_ANTES = { 'Agua incluida (con o sin gas)': 1, 'Agua y copa de vino incluidas': 2, 'Bebida incluida': 3 };
+    const bebidaDe = (b) => { const f = BEBIDAS[b ? BEBIDAS_ANTES[txt(b.es).trim()] : 0]; return f ? { es: f[0], en: f[1], trad: f[0] } : null; };
+    const TAM_LOGO = [40, 250, 100], POS_LOGO = { izq: 'Izquierda', centro: 'Centro', der: 'Derecha' };
+    const CAMPOS_ESTILO = ['verLogo', 'logo', 'logoTam', 'logoPos', 'verPrecio', 'precio', 'verBebida', 'bebida', 'verAlergenos', 'subrayarSecciones', 'fuente', 'tamTitulo', 'tamSeccion', 'tamPlato'].concat(Object.keys(COLORES));
     const RUTA_ICONOS = () => (typeof PATH_ALERGENOS !== 'undefined' ? PATH_ALERGENOS : 'imagenes/alergenos/');
 
-    const estado = { lista: [], pos: -1, menu: null, sucio: false, leido: 0, ocupado: '', error: '', k: 1, cabe: true };
+    const estado = { lista: [], logos: [], pos: -1, menu: null, sucio: false, leido: 0, ocupado: '', error: '', k: 1, cabe: true };
     const abiertos = new Set();    // platos con la rejilla de alérgenos desplegada
 
     // ---------- datos ----------
@@ -64,9 +69,10 @@
             verAlergenos: m.verAlergenos !== false, subrayarSecciones: m.subrayarSecciones === true,
             fuente: FUENTES.includes(m.fuente) ? m.fuente : FUENTES[0],
             tamTitulo: tam('tamTitulo', m.tamTitulo), tamSeccion: tam('tamSeccion', m.tamSeccion), tamPlato: tam('tamPlato', m.tamPlato),
-            verLogo: m.verLogo !== false,
+            verLogo: m.verLogo !== false, logo: txt(m.logo), logoPos: POS_LOGO[m.logoPos] ? m.logoPos : 'centro',
+            logoTam: m.logoTam >= TAM_LOGO[0] && m.logoTam <= TAM_LOGO[1] ? Number(m.logoTam) : TAM_LOGO[2],
             verPrecio: m.verPrecio === true, precio: txt(m.precio), verBebida: m.verBebida !== false,
-            bebida: m.bebida ? { es: txt(m.bebida.es), en: txt(m.bebida.en), trad: trad(m.bebida) } : { es: BEBIDAS[0][0], en: BEBIDAS[0][1], trad: BEBIDAS[0][0] },
+            bebida: bebidaDe(m.bebida) || { es: txt(m.bebida.es), en: txt(m.bebida.en), trad: trad(m.bebida) },
             alergenosOk: { firma: txt((m.alergenosOk || {}).firma), fecha: txt((m.alergenosOk || {}).fecha) },
             secciones: (Array.isArray(m.secciones) ? m.secciones : []).map(s => ({
                 id: txt(s.id) || nuevoId('s'), es: txt(s.es), en: txt(s.en), trad: trad(s),
@@ -159,7 +165,7 @@
     function deB64(t) { return new TextDecoder().decode(Uint8Array.from(atob(String(t).replace(/\s/g, '')), c => c.charCodeAt(0))); }
     async function leer() {
         let r = await api(RUTA);
-        if (r.status === 404) return { datos: { formato: 1, menus: [] }, sha: null };
+        if (r.status === 404) return { datos: { formato: 1, logos: [], menus: [] }, sha: null };
         if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
         const j = await r.json();
         let t = j.content ? deB64(j.content) : '';
@@ -171,6 +177,8 @@
         // Si no se entiende, error: nunca se trata como vacío (al guardar se perderían los menús).
         let d; try { d = JSON.parse(t); } catch (e) { throw new Error('menus.json no se puede leer'); }
         if (!d || !Array.isArray(d.menus)) throw new Error('menus.json no se puede leer');
+        d.logos = (Array.isArray(d.logos) ? d.logos : []).filter(l => l && txt(l.id) && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(l.datos))
+            .map(l => ({ id: l.id, nombre: txt(l.nombre, 'Logo'), datos: l.datos }));
         d.menus = d.menus.map(normalizar).sort((a, b) => a.creado < b.creado ? -1 : a.creado > b.creado ? 1 : 0);
         return { datos: d, sha: j.sha };
     }
@@ -178,14 +186,15 @@
         for (let intento = 0; intento < 3; intento++) {
             const { datos, sha } = await leer();
             if (cambiar(datos) !== false) {
-                const texto = '{\n  "formato": 1,\n  "menus": [' + (datos.menus.length ? '\n' + datos.menus.map(m => '    ' + JSON.stringify(m)).join(',\n') + '\n  ' : '') + ']\n}\n';
+                const filas = (l) => '[' + (l.length ? '\n' + l.map(m => '    ' + JSON.stringify(m)).join(',\n') + '\n  ' : '') + ']';
+                const texto = '{\n  "formato": 1,\n  "logos": ' + filas(datos.logos) + ',\n  "menus": ' + filas(datos.menus) + '\n}\n';
                 const cuerpo = { message: mensaje, content: b64a(texto) };
                 if (sha) cuerpo.sha = sha;
                 const r = await api(RUTA, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
                 if (r.status === 409 || r.status === 422) continue;   // alguien guardó a la vez: releer y repetir
                 if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
             }
-            estado.lista = datos.menus; estado.leido = Date.now(); estado.error = '';
+            estado.lista = datos.menus; estado.logos = datos.logos; estado.leido = Date.now(); estado.error = '';
             return;
         }
         throw new Error('GitHub está ocupado: vuelve a probar');
@@ -223,9 +232,10 @@
 .mdh-subrayar .mdh-seccion-titulo .mdh-es, .mdh-subrayar .mdh-seccion-titulo .mdh-en { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.18em; }
 .mdh-barra { color: #999; font-weight: 400; }
 .mdh-logo { display: flex; flex-direction: column; align-items: center; margin-bottom: calc(4mm * var(--k)); line-height: 1.1; font-family: Georgia, 'Times New Roman', serif; }
-.mdh-logo img { height: calc(var(--k) * 12mm); max-width: 90mm; object-fit: contain; } .mdh-logo.mdh-marca img { height: calc(var(--k) * 20mm); }
-.mdh-rn { font-size: calc(var(--k) * 13pt); font-weight: 700; letter-spacing: 0.03em; margin-top: calc(0.8mm * var(--k)); color: #222; }
-.mdh-rn2 { font-size: calc(var(--k) * 9pt); letter-spacing: 0.1em; color: #555; }
+.mdh-logo.mdh-izq { align-self: flex-start; } .mdh-logo.mdh-der { align-self: flex-end; } .mdh-logo.mdh-centro { align-self: center; }
+.mdh-logo img { height: calc(var(--k) * var(--lz) * 12mm); max-width: 136mm; object-fit: contain; } .mdh-logo.mdh-marca img { height: calc(var(--k) * var(--lz) * 20mm); }
+.mdh-rn { font-size: calc(var(--k) * var(--lz) * 13pt); font-weight: 700; letter-spacing: 0.03em; margin-top: calc(0.8mm * var(--k)); color: #222; }
+.mdh-rn2 { font-size: calc(var(--k) * var(--lz) * 9pt); letter-spacing: 0.1em; color: #555; }
 .mdh-titulo { font-size: calc(var(--k) * var(--titulo) * 1pt); font-weight: 700; line-height: 1.15; margin-bottom: calc(6mm * var(--k)); }
 .mdh-seccion { margin-top: calc(7mm * var(--k)); }
 .mdh-seccion-titulo { font-size: calc(var(--k) * var(--seccion) * 1pt); font-weight: 700; line-height: 1.2; margin-bottom: calc(3mm * var(--k)); }
@@ -248,10 +258,13 @@
     }
     // El logo del Menú Especial: toro + RAFA NADAL ACADEMY; en las webs con plantilla neutra, el suyo (🏷️ Logos y QR).
     const logoMarca = () => window.MARCA ? window.MARCA.src('logoMenu') : '';
+    const logoPropio = (m) => estado.logos.find(l => l.id === m.logo);   // cargado del PC (si se borró: el de siempre)
     function htmlLogo(m) {
         if (!m.verLogo) return '';
-        if (window.MARCA) return logoMarca() ? '<div class="mdh-logo mdh-marca"><img src="' + esc(logoMarca()) + '" alt=""></div>' : '';
-        return '<div class="mdh-logo"><img src="logo_bull_RN.png" alt=""><div class="mdh-rn">RAFA NADAL</div><div class="mdh-rn2">ACADEMY</div></div>';
+        const propio = logoPropio(m), src = propio ? propio.datos : logoMarca();
+        const abre = (cl) => '<div class="mdh-logo mdh-' + m.logoPos + cl + '" style="--lz:' + m.logoTam / 100 + '">';
+        if (propio || window.MARCA) return src ? abre(' mdh-marca') + '<img src="' + esc(src) + '" alt=""></div>' : '';
+        return abre('') + '<img src="logo_bull_RN.png" alt=""><div class="mdh-rn">RAFA NADAL</div><div class="mdh-rn2">ACADEMY</div></div>';
     }
     function htmlPrecioBebida(m) {
         const precio = m.verPrecio ? precioTxt(m.precio) : '', es = m.bebida.es.trim(), en = m.bebida.en.trim();
@@ -440,12 +453,97 @@
                 '<option value="otra"' + (tipoBebida(m) === 'otra' ? ' selected' : '') + '>✏️ Otro texto</option></select></label>' + campo('Bebida (ES)', 'bebida.es', m.bebida.es) + campo('Bebida (EN)', 'bebida.en', m.bebida.en) + '</div>' : '') +
             '<div class="md-aviso">✏️ Has cambiado el español: el inglés puede no corresponder.</div></div>';
     }
+    function htmlOpLogo(m) {
+        if (!m.verLogo) return '';
+        const propio = logoPropio(m), oc = estado.ocupado === 'logo';
+        return '<div class="md-extra" style="margin-top:0"><div class="md-fila"><label>Logo<select data-campo="logo"><option value="">' + (window.MARCA ? 'El de esta web' : 'Rafa Nadal Academy') + '</option>' +
+            estado.logos.map(l => '<option value="' + esc(l.id) + '"' + (l === propio ? ' selected' : '') + '>' + esc(l.nombre) + '</option>').join('') + '</select></label>' +
+            '<label>Tamaño: <span id="md-logotam">' + m.logoTam + ' %</span><input type="range" data-campo="logoTam" min="' + TAM_LOGO[0] + '" max="' + TAM_LOGO[1] + '" step="5" value="' + m.logoTam + '" style="padding:0;height:34px"></label>' +
+            '<label style="flex:0 0 110px">Posición<select data-campo="logoPos">' + Object.keys(POS_LOGO).map(p => '<option value="' + p + '"' + (p === m.logoPos ? ' selected' : '') + '>' + POS_LOGO[p] + '</option>').join('') + '</select></label>' +
+            '<button type="button" class="md-b" data-ac="logoCargar"' + (oc ? ' disabled>⏳ Guardando…' : '>📁 Cargar del PC') + '</button>' +
+            (propio ? boton('logoQuitar', '🗑', 'Quitar este logo de la lista', 'md-no') : '') + '</div></div>';
+    }
+    // Del archivo a un webp pequeño: recorta los márgenes vacíos y lo deja en 700 px (450 si pesa mucho).
+    async function prepararLogo(archivo) {
+        const url = URL.createObjectURL(archivo);
+        try {
+            const img = await new Promise((ok, mal) => {
+                const i = new Image();
+                i.onload = () => ok(i); i.onerror = () => mal(new Error('No se puede leer esa imagen. Usa PNG, JPG, WEBP o SVG.'));
+                i.src = url;
+            });
+            const W = img.naturalWidth || 800, H = img.naturalHeight || 800, e = Math.min(1, 1200 / Math.max(W, H));
+            const w = Math.max(1, Math.round(W * e)), h = Math.max(1, Math.round(H * e));
+            const lienzo = document.createElement('canvas'); lienzo.width = w; lienzo.height = h;
+            const cx = lienzo.getContext('2d'); cx.drawImage(img, 0, 0, w, h);
+            const px = cx.getImageData(0, 0, w, h).data;
+            // Con fondo transparente solo cuenta la transparencia (un logo blanco no es «vacío»); si no, el blanco es margen.
+            let transp = false;
+            for (let i = 3; i < px.length; i += 4) if (px[i] < 16) { transp = true; break; }
+            let x0 = w, y0 = h, x1 = -1, y1 = -1;
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                const i = (y * w + x) * 4;
+                if (transp ? px[i + 3] < 16 : px[i] > 245 && px[i + 1] > 245 && px[i + 2] > 245) continue;
+                if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+            }
+            if (x1 < 0) throw new Error('La imagen está vacía.');
+            const aw = x1 - x0 + 1, ah = y1 - y0 + 1;
+            const sacar = (lado) => {
+                const f = Math.min(1, lado / Math.max(aw, ah)), c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(aw * f)); c.height = Math.max(1, Math.round(ah * f));
+                const c2 = c.getContext('2d'); c2.imageSmoothingQuality = 'high';
+                c2.drawImage(lienzo, x0, y0, aw, ah, 0, 0, c.width, c.height);
+                return c.toDataURL('image/webp', 0.9);
+            };
+            const datos = sacar(700);
+            return datos.length > 300000 ? sacar(450) : datos;
+        } finally { URL.revokeObjectURL(url); }
+    }
+    function cargarLogo() {
+        if (estado.ocupado) return;
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/webp,image/svg+xml';
+        inp.onchange = async () => {
+            const archivo = inp.files[0];
+            if (!archivo || estado.ocupado) return;
+            const m = estado.menu;
+            estado.ocupado = 'logo'; pintarBarra(); pintarForm();
+            let logo = null;
+            try {
+                const datos = await prepararLogo(archivo);
+                const l = { id: nuevoId('l'), nombre: archivo.name.replace(/\.[^.]+$/, '') || 'Logo', datos: datos };
+                await escribir('Editor: logo para los menús (' + l.nombre + ')', d => {
+                    const ya = d.logos.find(x => x.datos === datos);   // el mismo otra vez: no se repite
+                    if (ya) { l.id = ya.id; return false; }
+                    d.logos.push(l);
+                });
+                logo = l.id;
+            } catch (e) { alert('❌ No se pudo cargar el logo: ' + e.message); }
+            estado.ocupado = '';
+            if (estado.pos >= 0) estado.pos = estado.lista.findIndex(x => x.id === estado.menu.id);
+            if (logo && estado.menu === m) { m.logo = logo; m.verLogo = true; m.logoTam = TAM_LOGO[2]; cambio(true); } else pintarTodo();
+        };
+        inp.click();
+    }
+    async function quitarLogo() {
+        const l = logoPropio(estado.menu);
+        if (!l || estado.ocupado) return;
+        const n = estado.lista.filter(x => x.logo === l.id).length;
+        if (!(await preguntar('¿Quitar el logo «' + l.nombre + '» de la lista?' + (n ? '\n\nLo usan ' + n + ' menú(s) guardado(s): saldrán con el logo de siempre.' : ''), 'Quitar', 'Cancelar'))) return;
+        estado.ocupado = 'logo'; pintarBarra(); pintarForm();
+        let hecho = false;
+        try { await escribir('Editor: quitar logo de los menús (' + l.nombre + ')', d => { d.logos = d.logos.filter(x => x.id !== l.id); }); hecho = true; }
+        catch (e) { alert('❌ No se pudo quitar: ' + e.message); }
+        estado.ocupado = '';
+        if (estado.pos >= 0) estado.pos = estado.lista.findIndex(x => x.id === estado.menu.id);
+        if (hecho && estado.menu.logo === l.id) { estado.menu.logo = ''; cambio(true); } else pintarTodo();
+    }
     function pintarForm() {
         const m = estado.menu, num = (c, t) => campo(t, c, m[c], 'md-num', 'type="number" min="' + LIMITES[c][0] + '" max="' + LIMITES[c][1] + '"');
         $('md-form').innerHTML = '<datalist id="md-conocidos">' + [...conocidos().values()].map(p => '<option value="' + esc(p.es.trim()) + '">').join('') + '</datalist><div class="md-caja"><div class="md-fila">' + campo('Título (ES)', 'titulo.es', m.titulo.es) + campo('Título (EN)', 'titulo.en', m.titulo.en) + '</div>' +
             '<div class="md-fila" style="margin-top:8px"><label>Fuente<select data-campo="fuente">' + FUENTES.map(f => '<option' + (f === m.fuente ? ' selected' : '') + '>' + f + '</option>').join('') + '</select></label>' +
             num('tamTitulo', 'Letra título') + num('tamSeccion', 'Secciones') + num('tamPlato', 'Platos') + '</div>' +
-            '<label class="md-check"><input type="checkbox" data-campo="verLogo"' + (m.verLogo ? ' checked' : '') + '> Mostrar el logo arriba' + (window.MARCA && !logoMarca() ? ' (esta web aún no tiene: súbelo en 🏷️ Logos y QR)' : '') + '</label>' +
+            '<label class="md-check"><input type="checkbox" data-campo="verLogo"' + (m.verLogo ? ' checked' : '') + '> Mostrar el logo arriba' + (window.MARCA && !logoMarca() ? ' (esta web aún no tiene: cárgalo del PC o súbelo en 🏷️ Logos y QR)' : '') + '</label>' + htmlOpLogo(m) +
             '<label class="md-check"><input type="checkbox" data-campo="verAlergenos"' + (m.verAlergenos ? ' checked' : '') + '> Mostrar los alérgenos de cada plato en la hoja<span class="md-cocina" id="md-cocina"></span></label>' +
             '<label class="md-check"><input type="checkbox" data-campo="subrayarSecciones"' + (m.subrayarSecciones ? ' checked' : '') + '> Subrayar los títulos de las secciones</label>' +
             '<div class="md-colores"><b>Colores</b>' + Object.keys(COLORES).map(c => '<label><input type="color" data-campo="' + c + '" value="' + m[c] + '">' + COLORES[c][1] + '</label>').join('') +
@@ -532,7 +630,10 @@
             $('md-bebida').querySelector('select').value = tipoBebida(m);
             $('md-bebida').classList.toggle('md-revisar', cambiado(m.bebida));
         }
-        else if (c === 'verLogo') m.verLogo = e.target.checked;
+        else if (c === 'verLogo') { m.verLogo = e.target.checked; return cambio(true); }
+        else if (c === 'logo') { m.logo = v; return cambio(true); }
+        else if (c === 'logoTam') { m.logoTam = Number(v); $('md-logotam').textContent = v + ' %'; }
+        else if (c === 'logoPos') m.logoPos = POS_LOGO[v] ? v : 'centro';
         else if (c === 'subrayarSecciones') m.subrayarSecciones = e.target.checked;
         else if (COLORES[c]) m[c] = color(c, v);
         else if (LIMITES[c]) { const n = Number(v); if (!(n >= LIMITES[c][0] && n <= LIMITES[c][1])) return; m[c] = n; }
@@ -555,6 +656,8 @@
         if (ac === 'imprimir') return imprimir();
         if (ac === 'traducir') return traducir(false);
         if (ac === 'retraducir') return traducir(true);
+        if (ac === 'logoCargar') return cargarLogo();
+        if (ac === 'logoQuitar') return quitarLogo();
         if (ac === 'colores') { Object.keys(COLORES).forEach(c => { m[c] = COLORES[c][0]; }); return cambio(true); }
         if (ac === 'seccion') { m.secciones.push({ id: nuevoId('s'), es: '', en: '', trad: '', platos: [platoVacio()] }); return cambio(true); }
         if (ac === 'plato') { d.s.platos.push(platoVacio()); return cambio(true); }
@@ -721,7 +824,7 @@
     async function recargar() {
         try {
             const { datos } = await leer();
-            estado.lista = datos.menus; estado.leido = Date.now(); estado.error = '';
+            estado.lista = datos.menus; estado.logos = datos.logos; estado.leido = Date.now(); estado.error = '';
         } catch (e) { estado.error = 'No se pudieron leer los menús guardados (' + e.message + ')'; return pintarBarra(); }
         const id = estado.menu.id, i = estado.lista.findIndex(x => x.id === id);
         if (estado.sucio) { estado.pos = i; return pintarBarra(); }
