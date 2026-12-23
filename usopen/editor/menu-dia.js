@@ -18,7 +18,7 @@
 (function () {
     'use strict';
     window.APP_VERSIONS = window.APP_VERSIONS || {};
-    window.APP_VERSIONS.menuDia = '1.4.0'; // 23 dic: logos cargados del PC (se guardan para otros menús), con tamaño y posición; las bebidas incluidas dicen que es una. 1.3.0: logo arriba, el del Menú Especial, con casilla para quitarlo. 1.2.0: precio (casilla, sin él de serie) y línea de bebida («Bebida no incluida» de serie, editable). 1.1.0: solo se traduce lo que falta, colores a elegir (marrón de serie), subrayar secciones, recuadro de tamaño fijo, platos repetidos se rellenan solos y confirmación de alérgenos por cocina. 1.0.0: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
+    window.APP_VERSIONS.menuDia = '1.5.0'; // 23 dic: adornos a los lados de los títulos de sección (8 a elegir o ninguno, con su color). 1.4.0: logos cargados del PC (se guardan para otros menús), con tamaño y posición; las bebidas incluidas dicen que es una. 1.3.0: logo arriba, el del Menú Especial, con casilla para quitarlo. 1.2.0: precio (casilla, sin él de serie) y línea de bebida («Bebida no incluida» de serie, editable). 1.1.0: solo se traduce lo que falta, colores a elegir (marrón de serie), subrayar secciones, recuadro de tamaño fijo, platos repetidos se rellenan solos y confirmación de alérgenos por cocina. 1.0.0: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
 
     const S = window.EDITOR_SITIO || null;
     const $ = (id) => document.getElementById(id);
@@ -30,7 +30,7 @@
     const MARRON = '#7b3f12', VERDE = '#2e7d4f';
     const COLORES = {   // campo: [de serie, etiqueta]
         colorTituloEs: [MARRON, 'Título ES'], colorTituloEn: [VERDE, 'Título EN'], colorSeccionEs: [MARRON, 'Secciones ES'],
-        colorSeccionEn: [VERDE, 'Secciones EN'], colorBorde: [VERDE, 'Borde'], colorForma: [MARRON, 'Fondo inclinado']
+        colorSeccionEn: [VERDE, 'Secciones EN'], colorBorde: [VERDE, 'Borde'], colorDeco: [MARRON, 'Adornos'], colorForma: [MARRON, 'Fondo inclinado']
     };
     const color = (campo, v) => /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : COLORES[campo][0];
     const BEBIDAS = [   // la primera, de serie
@@ -42,8 +42,21 @@
     // Las frases de la 1.2.0 no decían cuántas: los menús guardados con ellas pasan a la nueva.
     const BEBIDAS_ANTES = { 'Agua incluida (con o sin gas)': 1, 'Agua y copa de vino incluidas': 2, 'Bebida incluida': 3 };
     const bebidaDe = (b) => { const f = BEBIDAS[b ? BEBIDAS_ANTES[txt(b.es).trim()] : 0]; return f ? { es: f[0], en: f[1], trad: f[0] } : null; };
+    // Adornos de los títulos de sección: dibujos propios, el de la DERECHA (viewBox 0 0 120 24, x=0 junto al texto); el
+    // izquierdo es su espejo. Trazo del color elegido; class="r" = relleno. El primero, de serie.
+    const DECOS = {
+        rama: ['Rama', '<path stroke-width="1.3" d="M3 13C18 5 32 6 46 12S76 20 92 13C99 10 105 6 111 8C116 10 114 16 110 15C107 14.3 108 11.5 110 11.7"/><path class="r" transform="translate(17 7.8) rotate(-48)" d="M0 0C2.7 -3.2 6.8 -2.7 9 0C6.8 2.7 2.7 3.2 0 0Z"/><path class="r" transform="translate(25 7.3) rotate(42)" d="M0 0C2.7 -3.2 6.8 -2.7 9 0C6.8 2.7 2.7 3.2 0 0Z"/><path class="r" transform="translate(40 9.7) rotate(-38)" d="M0 0C2.7 -3.2 6.8 -2.7 9 0C6.8 2.7 2.7 3.2 0 0Z"/><path class="r" transform="translate(50 13.6) rotate(58)" d="M0 0C2.7 -3.2 6.8 -2.7 9 0C6.8 2.7 2.7 3.2 0 0Z"/><path class="r" transform="translate(63 16.7) rotate(-42)" d="M0 0C2.7 -3.2 6.8 -2.7 9 0C6.8 2.7 2.7 3.2 0 0Z"/><path class="r" transform="translate(74 17) rotate(38)" d="M0 0C2.4 -2.9 6 -2.4 8 0C6 2.4 2.4 2.9 0 0Z"/><path class="r" transform="translate(85 15.6) rotate(-52)" d="M0 0C2.4 -2.9 6 -2.4 8 0C6 2.4 2.4 2.9 0 0Z"/><circle class="r" cx="33" cy="2.5" r="1.2"/><circle class="r" cx="58" cy="22" r="1.2"/><circle class="r" cx="80" cy="7.5" r="1.2"/>'],
+        voluta: ['Voluta', '<path stroke-width="1.5" d="M12 11.5C12.5 9 8.5 8.6 8 11.7C7.5 16 14.5 17 17 11.5C20 4.5 32 3.5 42 9C56 17 74 18 88 12"/><path class="r" d="M42 8.3C57 16 74 17 88 11.5C97 8 106 7.5 117 9.5C106 9 98 10 89 13C74 18.5 56 18 42 9.7Z"/><path stroke-width="1.2" d="M50 12C56 5 66 4 70 8C72 11 67 13 66 9.8"/>'],
+        trenza: ['Trenza', '<path stroke-width="1.5" d="M4 12C14 1 26 1 36 12S58 23 68 12S86 4 94 12"/><path stroke-width="1.5" d="M4 12C14 23 26 23 36 12S58 1 68 12S86 20 94 12"/><circle class="r" cx="100" cy="12" r="1.6"/><circle class="r" cx="106.5" cy="12" r="1.2"/><circle class="r" cx="112" cy="12" r="0.8"/>'],
+        rombo: ['Rombo', '<path class="r" d="M4 12L10 6.5L16 12L10 17.5Z"/><circle class="r" cx="21.5" cy="12" r="1.5"/><path class="r" d="M27 11.1L117 11.8V12.2L27 12.9Z"/><path class="r" d="M66 12L71 8.8L76 12L71 15.2Z"/>'],
+        lazo: ['Lazo', '<path stroke-width="1.5" d="M4 12C24 12 40 12 62 12C82 12 98 2 108 5C117 8 113 17 104 17C94 17 88 6 74 6C64 6 62 12 62 12"/><circle class="r" cx="4" cy="12" r="2"/>'],
+        corazon: ['Corazón', '<path stroke-width="1.3" d="M4 12H52"/><path stroke-width="1.4" d="M64 12C64 6 55 4 54 9C53 14 60 17 64 20C68 17 75 14 74 9C73 4 64 6 64 12"/><path stroke-width="1.3" d="M76 12H104"/><circle class="r" cx="109" cy="12" r="1.7"/><circle class="r" cx="114.5" cy="12" r="1"/>'],
+        olas: ['Olas', '<path stroke-width="1.4" d="M4 14C10 4 20 4 22 11C23 15 17 16 17 12M22 14C28 4 38 4 40 11C41 15 35 16 35 12M40 14C46 4 56 4 58 11C59 15 53 16 53 12M58 14C64 4 74 4 76 11C77 15 71 16 71 12"/><path class="r" d="M76 11C88 17 102 14 117 11C102 16 86 19 75.5 12.5Z"/>'],
+        espiga: ['Espiga', '<path stroke-width="1.2" d="M4 12H100"/><path class="r" transform="translate(14 12) rotate(-35)" d="M0 0C3 -3.6 7.5 -3 10 0C7.5 3 3 3.6 0 0Z"/><path class="r" transform="translate(14 12) rotate(35)" d="M0 0C3 -3.6 7.5 -3 10 0C7.5 3 3 3.6 0 0Z"/><path class="r" transform="translate(26 12) rotate(-35)" d="M0 0C2.8 -3.4 7.1 -2.8 9.4 0C7.1 2.8 2.8 3.4 0 0Z"/><path class="r" transform="translate(26 12) rotate(35)" d="M0 0C2.8 -3.4 7.1 -2.8 9.4 0C7.1 2.8 2.8 3.4 0 0Z"/><path class="r" transform="translate(38 12) rotate(-35)" d="M0 0C2.6 -3.2 6.6 -2.6 8.8 0C6.6 2.6 2.6 3.2 0 0Z"/><path class="r" transform="translate(38 12) rotate(35)" d="M0 0C2.6 -3.2 6.6 -2.6 8.8 0C6.6 2.6 2.6 3.2 0 0Z"/><path class="r" transform="translate(50 12) rotate(-35)" d="M0 0C2.5 -3 6.1 -2.5 8.2 0C6.1 2.5 2.5 3 0 0Z"/><path class="r" transform="translate(50 12) rotate(35)" d="M0 0C2.5 -3 6.1 -2.5 8.2 0C6.1 2.5 2.5 3 0 0Z"/><path class="r" transform="translate(62 12) rotate(-35)" d="M0 0C2.3 -2.7 5.7 -2.3 7.6 0C5.7 2.3 2.3 2.7 0 0Z"/><path class="r" transform="translate(62 12) rotate(35)" d="M0 0C2.3 -2.7 5.7 -2.3 7.6 0C5.7 2.3 2.3 2.7 0 0Z"/><path class="r" transform="translate(74 12) rotate(-35)" d="M0 0C2.1 -2.5 5.3 -2.1 7 0C5.3 2.1 2.1 2.5 0 0Z"/><path class="r" transform="translate(74 12) rotate(35)" d="M0 0C2.1 -2.5 5.3 -2.1 7 0C5.3 2.1 2.1 2.5 0 0Z"/><path class="r" transform="translate(86 12) rotate(-35)" d="M0 0C1.9 -2.3 4.8 -1.9 6.4 0C4.8 1.9 1.9 2.3 0 0Z"/><path class="r" transform="translate(86 12) rotate(35)" d="M0 0C1.9 -2.3 4.8 -1.9 6.4 0C4.8 1.9 1.9 2.3 0 0Z"/><path class="r" transform="translate(99 12) rotate(0)" d="M0 0C4.2 -5 10.5 -4.2 14 0C10.5 4.2 4.2 5 0 0Z"/>']
+    };
+    const svgDeco = (d, cl) => '<svg class="mdh-deco ' + (cl || '') + '" viewBox="0 0 120 24" aria-hidden="true">' + DECOS[d][1] + '</svg>';
     const TAM_LOGO = [40, 250, 100], POS_LOGO = { izq: 'Izquierda', centro: 'Centro', der: 'Derecha' };
-    const CAMPOS_ESTILO = ['verLogo', 'logo', 'logoTam', 'logoPos', 'verPrecio', 'precio', 'verBebida', 'bebida', 'verAlergenos', 'subrayarSecciones', 'fuente', 'tamTitulo', 'tamSeccion', 'tamPlato'].concat(Object.keys(COLORES));
+    const CAMPOS_ESTILO = ['verLogo', 'logo', 'logoTam', 'logoPos', 'deco', 'verPrecio', 'precio', 'verBebida', 'bebida', 'verAlergenos', 'subrayarSecciones', 'fuente', 'tamTitulo', 'tamSeccion', 'tamPlato'].concat(Object.keys(COLORES));
     const RUTA_ICONOS = () => (typeof PATH_ALERGENOS !== 'undefined' ? PATH_ALERGENOS : 'imagenes/alergenos/');
 
     const estado = { lista: [], logos: [], pos: -1, menu: null, sucio: false, leido: 0, ocupado: '', error: '', k: 1, cabe: true };
@@ -69,6 +82,7 @@
             verAlergenos: m.verAlergenos !== false, subrayarSecciones: m.subrayarSecciones === true,
             fuente: FUENTES.includes(m.fuente) ? m.fuente : FUENTES[0],
             tamTitulo: tam('tamTitulo', m.tamTitulo), tamSeccion: tam('tamSeccion', m.tamSeccion), tamPlato: tam('tamPlato', m.tamPlato),
+            deco: m.deco === 'no' || Object.keys(DECOS).includes(m.deco) ? m.deco : Object.keys(DECOS)[0],
             verLogo: m.verLogo !== false, logo: txt(m.logo), logoPos: POS_LOGO[m.logoPos] ? m.logoPos : 'centro',
             logoTam: m.logoTam >= TAM_LOGO[0] && m.logoTam <= TAM_LOGO[1] ? Number(m.logoTam) : TAM_LOGO[2],
             verPrecio: m.verPrecio === true, precio: txt(m.precio), verBebida: m.verBebida !== false,
@@ -238,6 +252,9 @@
 .mdh-rn2 { font-size: calc(var(--k) * var(--lz) * 9pt); letter-spacing: 0.1em; color: #555; }
 .mdh-titulo { font-size: calc(var(--k) * var(--titulo) * 1pt); font-weight: 700; line-height: 1.15; margin-bottom: calc(6mm * var(--k)); }
 .mdh-seccion { margin-top: calc(7mm * var(--k)); }
+.mdh-deco { flex: 0 1 calc(var(--k) * 32mm); min-width: 0; height: calc(var(--k) * 6.4mm); overflow: visible; color: var(--c-deco); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.mdh-deco .r { fill: currentColor; stroke: none; } .mdh-deco.mdh-esp { transform: scaleX(-1); }
+.mdh-seccion-titulo.mdh-condeco { display: flex; align-items: center; justify-content: center; gap: calc(var(--k) * 4mm); }
 .mdh-seccion-titulo { font-size: calc(var(--k) * var(--seccion) * 1pt); font-weight: 700; line-height: 1.2; margin-bottom: calc(3mm * var(--k)); }
 .mdh-plato { margin: calc(3mm * var(--k)) 0; line-height: 1.25; overflow-wrap: anywhere; }
 .mdh-plato-es { font-size: calc(var(--k) * var(--plato) * 1pt); font-weight: 700; }
@@ -282,12 +299,13 @@
             }).join('');
             if (!platos) return '';
             const t = bilingue(s.es, s.en);
-            return '<div class="mdh-seccion">' + (t ? '<div class="mdh-seccion-titulo">' + t + '</div>' : '') + platos + '</div>';
+            return '<div class="mdh-seccion">' + (!t ? '' : m.deco === 'no' ? '<div class="mdh-seccion-titulo">' + t + '</div>'
+                : '<div class="mdh-seccion-titulo mdh-condeco">' + svgDeco(m.deco, 'mdh-esp') + '<span>' + t + '</span>' + svgDeco(m.deco) + '</div>') + platos + '</div>';
         }).join('');
         const titulo = bilingue(m.titulo.es, m.titulo.en);
         const familia = "'" + m.fuente + "', " + (/Montserrat|Arial/.test(m.fuente) ? 'Arial, sans-serif' : 'Georgia, serif');
         return '<div class="mdh-hoja' + (m.subrayarSecciones ? ' mdh-subrayar' : '') + '" style="--k:' + k + ';--titulo:' + m.tamTitulo + ';--seccion:' + m.tamSeccion + ';--plato:' + m.tamPlato + ';--c-tit-es:' + m.colorTituloEs + ';--c-tit-en:' + m.colorTituloEn +
-            ';--c-sec-es:' + m.colorSeccionEs + ';--c-sec-en:' + m.colorSeccionEn + ';--c-borde:' + m.colorBorde + ';--c-forma:' + m.colorForma + ';font-family:' + esc(familia) + '">' +
+            ';--c-sec-es:' + m.colorSeccionEs + ';--c-sec-en:' + m.colorSeccionEn + ';--c-borde:' + m.colorBorde + ';--c-deco:' + m.colorDeco + ';--c-forma:' + m.colorForma + ';font-family:' + esc(familia) + '">' +
             '<div class="mdh-marco"><div class="mdh-naranja"></div><div class="mdh-caja">' + htmlLogo(m) +
             (titulo ? '<div class="mdh-titulo">' + titulo + '</div>' : '') + '<div class="mdh-cuerpo">' + secciones + '</div>' +
             htmlPrecioBebida(m) + '<div class="mdh-pie">Si usted tiene algún tipo de alergia alimentaria, por favor comuníquelo a nuestro personal.<br>If you have any food allergies, please inform our staff.</div>' +
@@ -380,6 +398,9 @@
 .md-extra { margin-top: 10px; } .md-extra .md-fila { margin: 4px 0 0 24px; } .md-extra .md-check { margin-top: 0; }
 .md-extra.md-revisar .md-aviso { display: block; margin-left: 24px; } .md-mal input { border-color: #dc2626 !important; background: #fef2f2 !important; }
 .md-cocina { font-size: 12px; font-weight: 700; color: #15803d; } .md-cocina.md-falta { color: #c2410c; }
+.md-decos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: 13px; color: #334155; }
+.md-decos .md-b { padding: 4px 9px; min-height: 32px; display: flex; align-items: center; } .md-decos .md-b.md-act { border-color: #0d5c63; box-shadow: 0 0 0 2px #0d5c63; }
+.md-decos .mdh-deco { width: 82px; height: 18px; flex: none; }
 .md-colores { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; font-size: 13px; color: #334155; }
 .md-colores label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .md-colores input { width: 34px; height: 26px; padding: 1px; margin: 0; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; cursor: pointer; }
@@ -546,6 +567,8 @@
             '<label class="md-check"><input type="checkbox" data-campo="verLogo"' + (m.verLogo ? ' checked' : '') + '> Mostrar el logo arriba' + (window.MARCA && !logoMarca() ? ' (esta web aún no tiene: cárgalo del PC o súbelo en 🏷️ Logos y QR)' : '') + '</label>' + htmlOpLogo(m) +
             '<label class="md-check"><input type="checkbox" data-campo="verAlergenos"' + (m.verAlergenos ? ' checked' : '') + '> Mostrar los alérgenos de cada plato en la hoja<span class="md-cocina" id="md-cocina"></span></label>' +
             '<label class="md-check"><input type="checkbox" data-campo="subrayarSecciones"' + (m.subrayarSecciones ? ' checked' : '') + '> Subrayar los títulos de las secciones</label>' +
+            '<div class="md-decos" style="--c-deco:' + m.colorDeco + '"><b>Adornos</b><button type="button" class="md-b' + (m.deco === 'no' ? ' md-act' : '') + '" data-ac="deco" data-d="no">Sin adornos</button>' +
+            Object.keys(DECOS).map(d => '<button type="button" class="md-b' + (m.deco === d ? ' md-act' : '') + '" data-ac="deco" data-d="' + d + '" title="' + DECOS[d][0] + '">' + svgDeco(d) + '</button>').join('') + '</div>' +
             '<div class="md-colores"><b>Colores</b>' + Object.keys(COLORES).map(c => '<label><input type="color" data-campo="' + c + '" value="' + m[c] + '">' + COLORES[c][1] + '</label>').join('') +
             boton('colores', '↺ De serie', 'Volver a los colores de serie') + '</div></div>' +
             m.secciones.map(s => '<div class="md-caja md-sec" data-s="' + esc(s.id) + '"><div class="md-fila">' + campo('Sección (ES)', 'es', s.es) + campo('Sección (EN)', 'en', s.en) +
@@ -635,7 +658,7 @@
         else if (c === 'logoTam') { m.logoTam = Number(v); $('md-logotam').textContent = v + ' %'; }
         else if (c === 'logoPos') m.logoPos = POS_LOGO[v] ? v : 'centro';
         else if (c === 'subrayarSecciones') m.subrayarSecciones = e.target.checked;
-        else if (COLORES[c]) m[c] = color(c, v);
+        else if (COLORES[c]) { m[c] = color(c, v); if (c === 'colorDeco') $('md-form').querySelector('.md-decos').style.setProperty('--c-deco', m[c]); }
         else if (LIMITES[c]) { const n = Number(v); if (!(n >= LIMITES[c][0] && n <= LIMITES[c][1])) return; m[c] = n; }
         else if (c === 'fuente') m.fuente = v;
         else m.titulo[c.split('.')[1]] = v;
@@ -656,6 +679,7 @@
         if (ac === 'imprimir') return imprimir();
         if (ac === 'traducir') return traducir(false);
         if (ac === 'retraducir') return traducir(true);
+        if (ac === 'deco') { m.deco = b.dataset.d; return cambio(true); }
         if (ac === 'logoCargar') return cargarLogo();
         if (ac === 'logoQuitar') return quitarLogo();
         if (ac === 'colores') { Object.keys(COLORES).forEach(c => { m[c] = COLORES[c][0]; }); return cambio(true); }
