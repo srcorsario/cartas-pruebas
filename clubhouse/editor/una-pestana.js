@@ -11,7 +11,7 @@
 // =========================================================================================
 (function () {
     window.APP_VERSIONS = window.APP_VERSIONS || {};
-    window.APP_VERSIONS.unaPestana = '1.0.0'; // 22 nov: una sola pestaña del editor por web: al abrir otra (p. ej. desde el panel) se cierran las viejas sin cambios pendientes; si alguna tiene cambios, la nueva avisa.
+    window.APP_VERSIONS.unaPestana = '1.0.1'; // 23 dic: tampoco cierra una pestaña con un Menú (menu-dia.js) sin guardar. 1.0.0: 22 nov: una sola pestaña del editor por web: al abrir otra (p. ej. desde el panel) se cierran las viejas sin cambios pendientes; si alguna tiene cambios, la nueva avisa.
     if (typeof BroadcastChannel !== 'function') return;
 
     var yo = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -25,6 +25,7 @@
             var m = window.EDITOR_SITIO && window.EDITOR_SITIO.modo;
             if (window.SugerenciasEdicion && m && window.SugerenciasEdicion.pendientes(m)) return true;
             if (window.SugHistorial && window.SugHistorial.hayEdiciones && window.SugHistorial.hayEdiciones()) return true;
+            if (window.MenuDia && window.MenuDia.hayCambios()) return true;
             var p = window.AlmacenJSON && window.AlmacenJSON.pendientes ? window.AlmacenJSON.pendientes() : {};
             if (Object.keys(p).some(function (k) { return p[k]; })) return true;
         } catch (e) { }

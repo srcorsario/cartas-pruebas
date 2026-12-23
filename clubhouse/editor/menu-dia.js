@@ -1,0 +1,580 @@
+// =========================================================================================
+// menu-dia.js — pestaña "2.2. Menú": menú ES + EN sin precios (entrantes, segundo, postre…) para imprimir en A4.
+// Distinto del Menú Especial (menu-especial.js). Común a todos los editores.
+//   - Se guarda en <web>/menus.json (GitHub): { formato: 1, menus: [ … ] }, uno por línea, por fecha de creación.
+//     Al guardar se relee el archivo y se toca SOLO ese menú (otro dispositivo puede haber guardado otro).
+//     publicar.ps1 / Publicar.cs protegen menus.json (no se borra al publicar).
+//   - ◀ ▶ (y teclas ← → Inicio Fin) entre los menús guardados.
+//   - 🌐 Corregir y traducir todo: UNA llamada a Gemini (PROMPTS.menuDia) con todos los platos; se revisa y se aplica.
+//   - Hoja: marco verde con forma naranja inclinada detrás, centrado; si no cabe, baja la letra (hasta el 60 %).
+//     El aviso de alérgenos del pie sale siempre y nunca se reduce.
+// =========================================================================================
+(function () {
+    'use strict';
+    window.APP_VERSIONS = window.APP_VERSIONS || {};
+    window.APP_VERSIONS.menuDia = '1.0.0'; // 23 dic: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
+
+    const S = window.EDITOR_SITIO || null;
+    const $ = (id) => document.getElementById(id);
+    const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const copia = (o) => JSON.parse(JSON.stringify(o));
+    const FUENTES = ['Montserrat', 'Georgia', 'Playfair Display', 'Lora', 'Arial'];
+    const FUENTES_GOOGLE = ['Montserrat', 'Playfair Display', 'Lora'];
+    const LIMITES = { tamTitulo: [20, 60, 34], tamSeccion: [12, 32, 18], tamPlato: [10, 26, 15] };   // mínimo, máximo, de serie (pt)
+    const RUTA_ICONOS = () => (typeof PATH_ALERGENOS !== 'undefined' ? PATH_ALERGENOS : 'imagenes/alergenos/');
+
+    const estado = { lista: [], pos: -1, menu: null, sucio: false, leido: 0, ocupado: '', error: '', k: 1, cabe: true };
+    const enRevisar = new Set();   // platos con el ES cambiado después de traducir (solo en memoria)
+    const abiertos = new Set();    // platos con la rejilla de alérgenos desplegada
+
+    // ---------- datos ----------
+    let cuenta = 0;
+    const nuevoId = (pref) => pref + Date.now().toString(36) + (cuenta++).toString(36) + Math.random().toString(36).slice(2, 5);
+    const txt = (v, def) => typeof v === 'string' ? v : (def || '');
+    function tam(campo, v) { const l = LIMITES[campo], n = Number(v); return n >= l[0] && n <= l[1] ? n : l[2]; }
+    function normalizar(m) {
+        m = m || {};
+        const t = m.titulo || {};
+        return {
+            id: txt(m.id) || nuevoId('m'),
+            creado: txt(m.creado) || new Date().toISOString(),
+            cambiado: txt(m.cambiado) || txt(m.creado) || new Date().toISOString(),
+            titulo: { es: txt(t.es, 'Menú'), en: txt(t.en, 'Menu') },
+            verAlergenos: m.verAlergenos !== false,
+            fuente: FUENTES.includes(m.fuente) ? m.fuente : FUENTES[0],
+            tamTitulo: tam('tamTitulo', m.tamTitulo), tamSeccion: tam('tamSeccion', m.tamSeccion), tamPlato: tam('tamPlato', m.tamPlato),
+            secciones: (Array.isArray(m.secciones) ? m.secciones : []).map(s => ({
+                id: txt(s.id) || nuevoId('s'), es: txt(s.es), en: txt(s.en),
+                platos: (Array.isArray(s.platos) ? s.platos : []).map(p => ({
+                    id: txt(p.id) || nuevoId('p'), es: txt(p.es), en: txt(p.en),
+                    alergenos: (Array.isArray(p.alergenos) ? p.alergenos : []).filter(a => typeof a === 'string')
+                }))
+            }))
+        };
+    }
+    const platoVacio = () => ({ id: nuevoId('p'), es: '', en: '', alergenos: [] });
+    function menuNuevo() {
+        const sec = (es, en) => ({ es, en, platos: [platoVacio(), platoVacio(), platoVacio()] });
+        return normalizar({ secciones: [sec('Entrantes', 'Starters'), sec('Segundo', 'Main course'), sec('Postre', 'Dessert')] });
+    }
+    const conTexto = (p) => !!(p.es.trim() || p.en.trim());
+    const hayPlatos = (m) => m.secciones.some(s => s.platos.some(conTexto));
+
+    // ---------- GitHub ----------
+    const ARCHIVO = S ? S.ruta.slice(0, S.ruta.lastIndexOf('/') + 1) + 'menus.json' : '';
+    const RUTA = '/contents/' + ARCHIVO.split('/').map(encodeURIComponent).join('/');
+    async function api(ruta, op) {
+        op = op || {};
+        let token = '';
+        try { token = sessionStorage.getItem(S.claveToken) || localStorage.getItem(S.claveToken) || ''; } catch (e) { }
+        const r = await fetch('https://api.github.com/repos/' + S.repo + ruta, Object.assign({ cache: 'no-store' }, op, {
+            headers: Object.assign({ Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, op.headers || {})
+        }));
+        if (r.status === 401 && window.AccesoEditor) window.AccesoEditor.caducado();
+        return r;
+    }
+    function b64a(t) { const b = new TextEncoder().encode(t); let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+    function deB64(t) { return new TextDecoder().decode(Uint8Array.from(atob(String(t).replace(/\s/g, '')), c => c.charCodeAt(0))); }
+    async function leer() {
+        let r = await api(RUTA);
+        if (r.status === 404) return { datos: { formato: 1, menus: [] }, sha: null };
+        if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
+        const j = await r.json();
+        let t = j.content ? deB64(j.content) : '';
+        if (!t) {   // archivos de más de 1 MB: GitHub no manda "content"
+            r = await api(RUTA, { headers: { Accept: 'application/vnd.github.raw' } });
+            if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
+            t = await r.text();
+        }
+        // Si no se entiende, error: nunca se trata como vacío (al guardar se perderían los menús).
+        let d; try { d = JSON.parse(t); } catch (e) { throw new Error('menus.json no se puede leer'); }
+        if (!d || !Array.isArray(d.menus)) throw new Error('menus.json no se puede leer');
+        d.menus = d.menus.map(normalizar).sort((a, b) => a.creado < b.creado ? -1 : a.creado > b.creado ? 1 : 0);
+        return { datos: d, sha: j.sha };
+    }
+    async function escribir(mensaje, cambiar) {
+        for (let intento = 0; intento < 3; intento++) {
+            const { datos, sha } = await leer();
+            if (cambiar(datos) !== false) {
+                const texto = '{\n  "formato": 1,\n  "menus": [' + (datos.menus.length ? '\n' + datos.menus.map(m => '    ' + JSON.stringify(m)).join(',\n') + '\n  ' : '') + ']\n}\n';
+                const cuerpo = { message: mensaje, content: b64a(texto) };
+                if (sha) cuerpo.sha = sha;
+                const r = await api(RUTA, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+                if (r.status === 409 || r.status === 422) continue;   // alguien guardó a la vez: releer y repetir
+                if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
+            }
+            estado.lista = datos.menus; estado.leido = Date.now(); estado.error = '';
+            return;
+        }
+        throw new Error('GitHub está ocupado: vuelve a probar');
+    }
+    function guardarMenu(menu) {
+        return escribir('Editor: menú del ' + fechaTxt(menu.creado), d => {
+            const i = d.menus.findIndex(x => x.id === menu.id);
+            if (i >= 0) d.menus[i] = menu; else d.menus.push(menu);
+        });
+    }
+    function eliminarMenu(menu) {
+        return escribir('Editor: eliminar menú del ' + fechaTxt(menu.creado), d => {
+            const i = d.menus.findIndex(x => x.id === menu.id);
+            if (i < 0) return false;
+            d.menus.splice(i, 1);
+        });
+    }
+    function fechaTxt(iso) {
+        const d = new Date(iso);
+        return d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' +
+            d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // ---------- hoja A4 (la misma para la vista previa y para imprimir) ----------
+    const CSS_HOJA = `
+.mdh-hoja, .mdh-hoja * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.mdh-hoja { width: 210mm; height: 296.5mm; background: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #222; }
+.mdh-marco { width: 160mm; position: relative; flex: none; }
+.mdh-naranja { position: absolute; inset: 0; background: #e8772e; border-radius: 6mm; transform: rotate(-2.5deg); }
+.mdh-caja { position: relative; background: #fff; border: 0.8mm solid #2e7d4f; border-radius: 6mm; text-align: center; padding: calc(9mm * var(--k)) 10mm calc(6mm * var(--k)); }
+.mdh-es { color: #e8772e; } .mdh-en { color: #2e7d4f; } .mdh-barra { color: #999; font-weight: 400; }
+.mdh-titulo { font-size: calc(var(--k) * var(--titulo) * 1pt); font-weight: 700; line-height: 1.15; margin-bottom: calc(6mm * var(--k)); }
+.mdh-seccion { margin-top: calc(7mm * var(--k)); }
+.mdh-seccion-titulo { font-size: calc(var(--k) * var(--seccion) * 1pt); font-weight: 700; line-height: 1.2; margin-bottom: calc(3mm * var(--k)); }
+.mdh-plato { margin: calc(3mm * var(--k)) 0; line-height: 1.25; overflow-wrap: anywhere; }
+.mdh-plato-es { font-size: calc(var(--k) * var(--plato) * 1pt); font-weight: 700; }
+.mdh-plato-en { font-size: calc(var(--k) * var(--plato) * 0.88pt); font-weight: 400; color: #444; }
+.mdh-alergenos { display: flex; justify-content: center; flex-wrap: wrap; gap: 1mm; margin-top: 0.8mm; }
+.mdh-alergenos img { width: 5.5mm; height: 5.5mm; object-fit: contain; }
+.mdh-cod { font-size: 7pt; line-height: 1.2; border: 1px solid #e8772e; border-radius: 1mm; padding: 0.4mm 1mm; color: #444; }
+.mdh-pie { margin: calc(8mm * var(--k)) -7mm 0; font-size: 9pt; line-height: 1.35; color: #555; }
+`;
+    function bilingue(es, en) {
+        es = es.trim(); en = en.trim();
+        if (!es) return en ? '<span class="mdh-en">' + esc(en) + '</span>' : '';
+        return '<span class="mdh-es">' + esc(es) + '</span>' +
+            (en && en.toLowerCase() !== es.toLowerCase() ? '<span class="mdh-barra"> / </span><span class="mdh-en">' + esc(en) + '</span>' : '');
+    }
+    function htmlHoja(m, k) {
+        const secciones = m.secciones.map(s => {
+            const platos = s.platos.filter(conTexto).map(p => {
+                const es = p.es.trim(), en = p.en.trim();
+                const iconos = m.verAlergenos && p.alergenos.length
+                    ? '<div class="mdh-alergenos">' + p.alergenos.map(a => '<img src="' + esc(RUTA_ICONOS() + a) + '.webp" alt="' + esc(a) + '" title="' + esc(a) + '">').join('') + '</div>' : '';
+                return '<div class="mdh-plato">' + (es ? '<div class="mdh-plato-es">' + esc(es) + '</div>' : '') +
+                    (en && en.toLowerCase() !== es.toLowerCase() ? '<div class="mdh-plato-en">' + esc(en) + '</div>' : '') + iconos + '</div>';
+            }).join('');
+            if (!platos) return '';
+            const t = bilingue(s.es, s.en);
+            return '<div class="mdh-seccion">' + (t ? '<div class="mdh-seccion-titulo">' + t + '</div>' : '') + platos + '</div>';
+        }).join('');
+        const titulo = bilingue(m.titulo.es, m.titulo.en);
+        const familia = "'" + m.fuente + "', " + (/Montserrat|Arial/.test(m.fuente) ? 'Arial, sans-serif' : 'Georgia, serif');
+        return '<div class="mdh-hoja" style="--k:' + k + ';--titulo:' + m.tamTitulo + ';--seccion:' + m.tamSeccion + ';--plato:' + m.tamPlato + ';font-family:' + esc(familia) + '">' +
+            '<div class="mdh-marco"><div class="mdh-naranja"></div><div class="mdh-caja">' +
+            (titulo ? '<div class="mdh-titulo">' + titulo + '</div>' : '') + secciones +
+            '<div class="mdh-pie">Si usted tiene algún tipo de alergia alimentaria, por favor comuníquelo a nuestro personal.<br>If you have any food allergies, please inform our staff.</div>' +
+            '</div></div></div>';
+    }
+    // Baja --k hasta que el marco quepa en 265 mm. Sin nada de fuera: también se copia tal cual a la ventana de imprimir.
+    function ajustar(hoja) {
+        var marco = hoja.querySelector('.mdh-marco'), max = 265 * hoja.offsetWidth / 210, k = 1;
+        hoja.style.setProperty('--k', k);
+        while (marco.offsetHeight > max && k > 0.6) {
+            k = Math.max(0.6, Math.round((k - 0.03) * 100) / 100);
+            hoja.style.setProperty('--k', k);
+        }
+        return { k: k, cabe: marco.offsetHeight <= max };
+    }
+    // Icono de alérgeno que no carga: su nombre en texto (la hoja nunca se calla un alérgeno). También va a la ventana de imprimir.
+    function enTexto(img) {
+        var t = document.createElement('span');
+        t.className = 'mdh-cod'; t.textContent = img.alt;
+        if (img.parentNode) img.parentNode.replaceChild(t, img);
+    }
+    const urlFuentes = (lista) => 'https://fonts.googleapis.com/css2?' + lista.map(f => 'family=' + f.replace(/ /g, '+') + ':wght@400;700').join('&') + '&display=swap';
+    function htmlImpresion(m) {
+        const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
+        const fuente = FUENTES_GOOGLE.includes(m.fuente) ? urlFuentes([m.fuente]) : '';
+        // La fuente se pide desde el script (no con <link> en <head>): si Google no contesta, a los 4 s se imprime igual.
+        return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="' + esc(base) + '"><title>Menú ' + esc(fechaTxt(m.creado)) + '</title>' +
+            '<style>@page { size: A4 portrait; margin: 0; } html, body { margin: 0; padding: 0; }' + CSS_HOJA + '</style></head><body>' + htmlHoja(m, 1) +
+            '<script>(function () {' + ajustar.toString() + enTexto.toString() + `
+                var url = ${JSON.stringify(fuente)}, nombre = ${JSON.stringify(m.fuente)};
+                function espera(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+                function img(i) { return new Promise(function (ok) {
+                    function mal() { enTexto(i); ok(); }
+                    if (i.complete) return i.naturalWidth ? ok() : mal();
+                    i.onload = ok; i.onerror = mal;
+                }); }
+                var letra = !url ? Promise.resolve() : new Promise(function (ok) {
+                    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = url; l.onload = ok; l.onerror = ok; document.head.appendChild(l);
+                }).then(function () { return Promise.all(['400', '700'].map(function (p) { return document.fonts.load(p + ' 15pt "' + nombre + '"'); })); }).catch(function () { });
+                Promise.race([Promise.all([letra].concat([].slice.call(document.images).map(img))), espera(4000)]).then(function () {
+                    [].slice.call(document.images).forEach(function (i) { if (!i.naturalWidth) enTexto(i); });   // las que no llegaron a tiempo
+                    ajustar(document.querySelector('.mdh-hoja'));
+                    return espera(60);
+                }).then(function () { window.focus(); window.print(); });
+            })();<\/script></body></html>`;
+    }
+    async function imprimir() {
+        const m = estado.menu;
+        if (!hayPlatos(m)) { alert('El menú no tiene ningún plato escrito.'); return; }
+        if (!estado.cabe && !(await preguntar('El menú no cabe en una hoja: se cortará. ¿Imprimir igualmente?', 'Imprimir', 'Volver'))) return;
+        const w = window.open('', '_blank');
+        if (!w) { alert('El navegador ha bloqueado la ventana de impresión. Permite las ventanas emergentes de esta página.'); return; }
+        w.document.open(); w.document.write(htmlImpresion(m)); w.document.close();
+    }
+
+    // ---------- interfaz ----------
+    const CSS_UI = `
+.md-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 12px; margin-bottom: 14px; font-size: 14px; color: #334155; }
+.md-barra b { min-width: 215px; text-align: center; color: #0f172a; }
+.md-hueco { flex: 1; } .md-sucio { color: #c2410c; font-weight: 700; } .md-error { color: #b91c1c; font-weight: 600; }
+.md-b { cursor: pointer; padding: 6px 11px; border: 1px solid #cbd5e1; background: #fff; border-radius: 7px; font: inherit; font-size: 13px; color: #0f172a; }
+.md-b:hover:not(:disabled) { background: #e2e8f0; } .md-b:disabled { opacity: .45; cursor: default; }
+.md-b.md-si { background: #0d5c63; border-color: #0d5c63; color: #fff; font-weight: 700; } .md-b.md-no { color: #b91c1c; border-color: #fecaca; }
+.md-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; text-align: left; }
+.md-dcha { position: sticky; top: 8px; }
+@media (max-width: 1100px) { .md-cols { grid-template-columns: minmax(0, 1fr); } .md-dcha { position: static; } }
+.md-caja { border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; padding: 12px; margin-bottom: 12px; }
+.md-sec > .md-fila:first-child { background: #fff7ed; margin: -12px -12px 8px; padding: 10px 12px; border-radius: 10px 10px 0 0; }
+.md-fila { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.md-fila label { flex: 1 1 150px; font-size: 12px; color: #64748b; display: block; }
+.md-fila label.md-num { flex: 0 0 84px; }
+.md-fila input, .md-fila select { display: block; width: 100%; box-sizing: border-box; margin: 2px 0 0; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 14px; color: #0f172a; background: #fff; }
+.md-sec > .md-fila:first-child input { font-weight: 700; }
+.md-check { display: flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 14px; cursor: pointer; } .md-check input { width: auto; margin: 0; }
+.md-plato { border-top: 1px solid #e2e8f0; padding: 8px 0; }
+.md-aviso { display: none; font-size: 12px; color: #c2410c; margin-top: 4px; } .md-plato.md-revisar .md-aviso { display: block; }
+.md-plato.md-revisar input[data-campo="en"] { border-color: #f59e0b; background: #fffbeb; }
+.md-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-top: 8px; }
+.md-hojacaja { border: 1px solid #cbd5e1; overflow: hidden; background: #fff; box-shadow: 0 4px 14px rgba(15, 23, 42, .12); }
+.md-hojacaja .mdh-hoja { transform-origin: 0 0; }
+.md-nota { font-size: 13px; color: #64748b; margin-top: 8px; } .md-nota.md-mal { color: #b91c1c; font-weight: 700; }
+.md-modal { position: fixed; inset: 0; z-index: 100000; background: rgba(15, 23, 42, .6); display: flex; align-items: center; justify-content: center; }
+.md-ventana { background: #fff; color: #0f172a; border-radius: 14px; width: min(1000px, 94vw); max-height: 92vh; display: flex; flex-direction: column; text-align: left; }
+.md-ventana h3 { margin: 0; padding: 16px 20px 10px; font-size: 19px; }
+.md-lista { overflow: auto; padding: 0 20px; } .md-pie { padding: 12px 20px; display: flex; gap: 10px; justify-content: flex-end; border-top: 1px solid #e2e8f0; }
+.md-item { border: 1px solid #e2e8f0; border-radius: 9px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; } .md-item.md-itemsec { background: #fff7ed; }
+.md-item label { display: flex; gap: 7px; align-items: baseline; margin-top: 5px; cursor: pointer; } .md-item input { width: auto; margin: 0; flex: none; }
+.md-item .md-corr { background: #fef9c3; border-radius: 6px; padding: 5px 8px; }
+.md-item textarea { width: 100%; box-sizing: border-box; margin-top: 7px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+`;
+    let montado = false;
+    function montar() {
+        if (montado) return;
+        const st = document.createElement('style'); st.id = 'md-estilos'; st.textContent = CSS_HOJA + CSS_UI; document.head.appendChild(st);
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = urlFuentes(FUENTES_GOOGLE); document.head.appendChild(l);
+        l.onload = () => pintarPrevia();
+        const c = $('menu-dia-contenido');
+        c.innerHTML = '<div class="md-barra" id="md-barra"></div><div class="md-cols"><div id="md-form"></div>' +
+            '<div class="md-dcha"><div class="md-hojacaja" id="md-previa"></div><div class="md-nota" id="md-nota"></div></div></div>';
+        c.addEventListener('click', alPulsar);
+        c.addEventListener('input', alEscribir);
+        c.addEventListener('error', e => { if (e.target.tagName !== 'IMG') return; if (e.target.closest('.mdh-hoja')) { enTexto(e.target); escalar(); } else e.target.style.display = 'none'; }, true);
+        window.addEventListener('resize', () => { if (c.offsetParent) escalar(); });
+        montado = true;
+    }
+    function preguntar(texto, si, no) {
+        return window.confirmarEditor ? window.confirmarEditor(texto, { si: si, no: no }) : Promise.resolve(confirm(texto));
+    }
+    function pintarTodo() { pintarBarra(); pintarForm(); pintarPrevia(); }
+
+    function pintarBarra() {
+        const n = estado.lista.length, p = estado.pos, oc = !!estado.ocupado;
+        const b = (ac, t, no, cl) => '<button type="button" class="md-b ' + (cl || '') + '" data-ac="' + ac + '"' + (no || oc ? ' disabled' : '') + '>' + t + '</button>';
+        $('md-barra').innerHTML = b('ant', '◀', !n || p === 0) + '<b>' + (p < 0 ? 'Menú nuevo (sin guardar)' : esc(fechaTxt(estado.menu.creado))) + '</b>' + b('sig', '▶', p < 0 || p >= n - 1) +
+            '<span id="md-cuenta">' + (p < 0 ? n + ' guardado' + (n === 1 ? '' : 's') : (p + 1) + ' de ' + n) + '</span>' +
+            (estado.sucio ? '<span class="md-sucio">● Cambios sin guardar</span>' : '') +
+            (estado.error ? '<span class="md-error">⚠ ' + esc(estado.error) + '</span>' : '') + '<span class="md-hueco"></span>' +
+            b('nuevo', '➕ Menú nuevo') + b('duplicar', '📄 Duplicar') +
+            b('guardar', estado.ocupado === 'guardar' ? '⏳ Guardando…' : '💾 Guardar en la web', false, 'md-si') +
+            (p >= 0 ? b('eliminar', '🗑 Eliminar', false, 'md-no') : '') + b('imprimir', '🖨 Imprimir');
+    }
+
+    const campo = (et, c, v, cl, extra) => '<label class="' + (cl || '') + '">' + et + '<input data-campo="' + c + '" value="' + esc(v) + '" ' + (extra || 'type="text"') + '></label>';
+    const boton = (ac, t, tit, cl) => '<button type="button" class="md-b ' + (cl || '') + '" data-ac="' + ac + '" title="' + (tit || '') + '">' + t + '</button>';
+    function htmlPlato(p) {
+        const lista = typeof ALERGENOS_LISTA !== 'undefined' ? ALERGENOS_LISTA : [];
+        return '<div class="md-plato' + (enRevisar.has(p.id) ? ' md-revisar' : '') + '" data-p="' + esc(p.id) + '"><div class="md-fila">' +
+            campo('Plato (ES)', 'es', p.es) + campo('Inglés (EN)', 'en', p.en) +
+            boton('alergenos', '⚠ Alérgenos (' + p.alergenos.length + ')') + boton('subir', '↑', 'Subir') + boton('bajar', '↓', 'Bajar') + boton('quitar', '✕', 'Quitar plato', 'md-no') + '</div>' +
+            '<div class="md-aviso">✏️ Has cambiado el español: el inglés puede no corresponder.</div>' +
+            (abiertos.has(p.id) ? '<div class="md-rejilla">' + lista.map(a => '<div class="alergeno-btn' + (p.alergenos.includes(a) ? ' selected' : '') + '" data-ac="alergeno" data-cod="' + esc(a) + '"><img src="' + esc(RUTA_ICONOS() + a) + '.webp" alt=""><span>' + esc(a) + '</span></div>').join('') + '</div>' : '') +
+            '</div>';
+    }
+    function pintarForm() {
+        const m = estado.menu, num = (c, t) => campo(t, c, m[c], 'md-num', 'type="number" min="' + LIMITES[c][0] + '" max="' + LIMITES[c][1] + '"');
+        $('md-form').innerHTML = '<div class="md-caja"><div class="md-fila">' + campo('Título (ES)', 'titulo.es', m.titulo.es) + campo('Título (EN)', 'titulo.en', m.titulo.en) + '</div>' +
+            '<div class="md-fila" style="margin-top:8px"><label>Fuente<select data-campo="fuente">' + FUENTES.map(f => '<option' + (f === m.fuente ? ' selected' : '') + '>' + f + '</option>').join('') + '</select></label>' +
+            num('tamTitulo', 'Letra título') + num('tamSeccion', 'Secciones') + num('tamPlato', 'Platos') + '</div>' +
+            '<label class="md-check"><input type="checkbox" data-campo="verAlergenos"' + (m.verAlergenos ? ' checked' : '') + '> Mostrar los alérgenos de cada plato en la hoja</label></div>' +
+            m.secciones.map(s => '<div class="md-caja md-sec" data-s="' + esc(s.id) + '"><div class="md-fila">' + campo('Sección (ES)', 'es', s.es) + campo('Sección (EN)', 'en', s.en) +
+                boton('subir', '↑', 'Subir sección') + boton('bajar', '↓', 'Bajar sección') + boton('quitar', '🗑', 'Quitar sección', 'md-no') + '</div>' +
+                s.platos.map(htmlPlato).join('') + boton('plato', '➕ Plato') + '</div>').join('') +
+            '<div class="md-fila">' + boton('seccion', '➕ Sección') + '<span class="md-hueco"></span><button type="button" class="md-b md-si" id="md-traducir" data-ac="traducir"' +
+            (estado.ocupado === 'traducir' ? ' disabled>⏳ Traduciendo…' : '>🌐 Corregir y traducir todo') + '</button></div>';
+    }
+
+    const fuentesListas = new Set();
+    function pintarPrevia() {
+        if (!montado || !estado.menu) return;
+        const m = estado.menu;
+        $('md-previa').innerHTML = htmlHoja(m, 1);
+        escalar();
+        // Al llegar la fuente cambian las medidas: se repite una vez por fuente.
+        if (document.fonts && document.fonts.load && !fuentesListas.has(m.fuente)) {
+            Promise.all([400, 700].map(p => document.fonts.load(p + ' 15pt "' + m.fuente + '"'))).then(r => {
+                if (r.some(x => x.length)) { fuentesListas.add(m.fuente); pintarPrevia(); }
+            }).catch(() => { });
+        }
+    }
+    function escalar() {
+        const caja = $('md-previa'), hoja = caja && caja.querySelector('.mdh-hoja');
+        if (!hoja || !hoja.offsetWidth) return;
+        const r = ajustar(hoja);   // offsetHeight no se entera de transform: mide igual aunque esté escalada
+        estado.k = r.k; estado.cabe = r.cabe;
+        const e = caja.clientWidth / hoja.offsetWidth;
+        hoja.style.transform = 'scale(' + e + ')';
+        caja.style.height = Math.round(hoja.offsetHeight * e) + 'px';
+        const nota = $('md-nota');
+        nota.className = 'md-nota' + (r.cabe ? '' : ' md-mal');
+        nota.textContent = !r.cabe ? '⚠ No cabe en una hoja: quita platos o baja los tamaños.' : r.k < 1 ? 'Letra reducida al ' + Math.round(r.k * 100) + ' % para que quepa en una hoja.' : 'Vista previa de la hoja A4.';
+    }
+
+    // ---------- escribir y pulsar ----------
+    function donde(el) {
+        const es = el.closest('[data-s]'), ep = el.closest('[data-p]'), m = estado.menu;
+        const s = es && m.secciones.find(x => x.id === es.dataset.s);
+        return { s: s, p: ep && s && s.platos.find(x => x.id === ep.dataset.p), ep: ep };
+    }
+    function alEscribir(e) {
+        const c = e.target.dataset && e.target.dataset.campo, m = estado.menu;
+        if (!c) return;
+        const v = e.target.value, d = donde(e.target);
+        if (d.p) {
+            d.p[c] = v;
+            if (c === 'es' && d.p.en.trim()) enRevisar.add(d.p.id);
+            if (c === 'en') enRevisar.delete(d.p.id);
+            d.ep.classList.toggle('md-revisar', enRevisar.has(d.p.id));
+        } else if (d.s) d.s[c] = v;
+        else if (c === 'verAlergenos') m.verAlergenos = e.target.checked;
+        else if (LIMITES[c]) { const n = Number(v); if (!(n >= LIMITES[c][0] && n <= LIMITES[c][1])) return; m[c] = n; }
+        else if (c === 'fuente') m.fuente = v;
+        else m.titulo[c.split('.')[1]] = v;
+        cambio(false);
+    }
+    function cambio(form) { estado.sucio = true; pintarBarra(); if (form) pintarForm(); pintarPrevia(); }
+    function desplazar(lista, x, d) { const i = lista.indexOf(x), j = i + d; if (j < 0 || j >= lista.length) return false; lista.splice(i, 1); lista.splice(j, 0, x); return true; }
+    async function alPulsar(e) {
+        const b = e.target.closest('[data-ac]');
+        if (!b || b.disabled) return;
+        const ac = b.dataset.ac, m = estado.menu, d = donde(b), lista = d.p ? d.s.platos : m.secciones, x = d.p || d.s;
+        if (ac === 'ant') return mover(estado.pos < 0 ? estado.lista.length - 1 : estado.pos - 1);
+        if (ac === 'sig') return mover(estado.pos + 1);
+        if (ac === 'nuevo') return poner(menuNuevo(), -1, false);
+        if (ac === 'duplicar') return duplicar();
+        if (ac === 'guardar') return guardar();
+        if (ac === 'eliminar') return eliminar();
+        if (ac === 'imprimir') return imprimir();
+        if (ac === 'traducir') return traducirTodo();
+        if (ac === 'seccion') { m.secciones.push({ id: nuevoId('s'), es: '', en: '', platos: [platoVacio()] }); return cambio(true); }
+        if (ac === 'plato') { d.s.platos.push(platoVacio()); return cambio(true); }
+        if (ac === 'subir' || ac === 'bajar') { if (desplazar(lista, x, ac === 'subir' ? -1 : 1)) cambio(true); return; }
+        if (ac === 'quitar') {
+            if ((d.p ? conTexto(d.p) : d.s.platos.some(conTexto)) &&
+                !(await preguntar(d.p ? '¿Quitar «' + (d.p.es || d.p.en) + '» del menú?' : '¿Quitar la sección «' + (d.s.es || d.s.en) + '» con sus platos?', 'Quitar', 'Cancelar'))) return;
+            const i = lista.indexOf(x);
+            if (i >= 0) { lista.splice(i, 1); cambio(true); }
+            return;
+        }
+        if (ac === 'alergenos') { if (!abiertos.delete(d.p.id)) abiertos.add(d.p.id); return pintarForm(); }
+        if (ac === 'alergeno') {
+            const cod = b.dataset.cod, i = d.p.alergenos.indexOf(cod);
+            if (i >= 0) d.p.alergenos.splice(i, 1); else d.p.alergenos.push(cod);
+            if (typeof ALERGENOS_LISTA !== 'undefined') d.p.alergenos.sort((a, c) => ALERGENOS_LISTA.indexOf(a) - ALERGENOS_LISTA.indexOf(c));
+            b.classList.toggle('selected', i < 0);
+            d.ep.querySelector('[data-ac="alergenos"]').textContent = '⚠ Alérgenos (' + d.p.alergenos.length + ')';
+            cambio(false);
+        }
+    }
+
+    // ---------- moverse, guardar, eliminar ----------
+    async function poner(menu, pos, sucio) {
+        if (estado.ocupado) return false;
+        if (estado.sucio && !(await preguntar('Hay cambios sin guardar en este menú. ¿Descartarlos?', 'Descartar', 'Seguir aquí'))) return false;
+        ensenar(menu, pos, sucio);
+        return true;
+    }
+    function ensenar(menu, pos, sucio) {
+        estado.menu = copia(menu); estado.pos = pos; estado.sucio = !!sucio;
+        enRevisar.clear(); abiertos.clear();
+        pintarTodo();
+    }
+    function mover(pos) {
+        if (pos < 0 || pos >= estado.lista.length || pos === estado.pos) return;
+        return poner(estado.lista[pos], pos, false);
+    }
+    function duplicar() {
+        const m = copia(estado.menu);
+        m.id = nuevoId('m');
+        m.secciones.forEach(s => { s.id = nuevoId('s'); s.platos.forEach(p => { p.id = nuevoId('p'); }); });
+        return poner(m, -1, true);
+    }
+    async function guardar() {
+        if (estado.ocupado) return;
+        const m = copia(estado.menu), ahora = new Date().toISOString();
+        if (estado.pos < 0) m.creado = ahora;   // el día y la hora del menú son los del primer guardado
+        m.cambiado = ahora;
+        const antes = JSON.stringify(estado.menu);
+        estado.ocupado = 'guardar'; pintarBarra();
+        try {
+            await guardarMenu(m);
+            estado.sucio = JSON.stringify(estado.menu) !== antes;   // lo escrito mientras se guardaba sigue pendiente
+            estado.menu.creado = m.creado; estado.menu.cambiado = m.cambiado;
+            estado.pos = estado.lista.findIndex(x => x.id === m.id);
+            // guardarMenu añade al final; por si el reloj de otro equipo va adelantado, el orden bueno se ve al releer
+        } catch (e) {
+            alert('❌ No se pudo guardar el menú: ' + e.message + '\n\nSigue aquí, sin guardar. Vuelve a probar.');
+        } finally { estado.ocupado = ''; pintarBarra(); }
+    }
+    async function eliminar() {
+        if (estado.ocupado || estado.pos < 0) return;
+        const m = estado.menu;
+        if (!(await preguntar('¿Eliminar el menú del ' + fechaTxt(m.creado) + '?\n\nNo se puede deshacer.', 'Sí, eliminar', 'Cancelar'))) return;
+        estado.ocupado = 'eliminar'; pintarBarra();
+        let hecho = false;
+        try { await eliminarMenu(m); hecho = true; }
+        catch (e) { alert('❌ No se pudo eliminar: ' + e.message); }
+        estado.ocupado = '';
+        if (!hecho) return pintarBarra();
+        const pos = Math.min(estado.pos, estado.lista.length - 1);
+        ensenar(pos >= 0 ? estado.lista[pos] : menuNuevo(), pos, false);
+    }
+
+    // ---------- traducción de golpe ----------
+    async function pedirTraduccion(lista) {
+        const claves = typeof getKeys === 'function' ? getKeys() : [];
+        if (!claves.length) throw new Error('No hay API Keys de Gemini configuradas (pestaña 0).');
+        const url = window.GEMINI_ENDPOINT_URL || 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent';
+        const cuerpo = JSON.stringify({
+            contents: [{ parts: [{ text: window.PROMPTS.menuDia(lista) }] }],
+            generationConfig: { maxOutputTokens: window.GEMINI_MAX_OUTPUT_TOKENS || 65536, thinkingConfig: { thinkingLevel: window.GEMINI_THINKING_LEVEL || 'medium' } }
+        });
+        let error = null;
+        for (const clave of claves) {
+            try {
+                const r = await fetch(url + '?key=' + encodeURIComponent(clave), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: cuerpo });
+                const data = await r.json();
+                if (!r.ok || data.error) throw new Error((data.error && data.error.message) || 'Gemini HTTP ' + r.status);
+                const t = extraerTextoCompletoRespuesta(data.candidates && data.candidates[0]);
+                if (!t) throw new Error('Gemini no devolvió texto');
+                const items = extraerJSON(t).items;
+                if (!Array.isArray(items) || !items.length) throw new Error('respuesta de Gemini sin platos');
+                const mapa = {};
+                items.forEach(i => { if (i && i.id) mapa[i.id] = i; });
+                return mapa;
+            } catch (e) { error = e; }
+        }
+        throw error;
+    }
+    async function traducirTodo() {
+        if (estado.ocupado) return;
+        const m = estado.menu, lista = [];
+        m.secciones.forEach(s => {
+            const platos = s.platos.filter(p => p.es.trim());
+            if (s.es.trim() && platos.length) lista.push({ id: s.id, es: s.es.trim(), seccion: true });
+            platos.forEach(p => lista.push({ id: p.id, es: p.es.trim() }));
+        });
+        if (!lista.length) { alert('Escribe primero los platos en español.'); return; }
+        estado.ocupado = 'traducir'; pintarBarra(); pintarForm();
+        let mapa = null, error = null;
+        try { mapa = await pedirTraduccion(lista); } catch (e) { error = e; }
+        estado.ocupado = ''; pintarBarra(); pintarForm();
+        if (error) { alert('❌ No se pudo traducir: ' + error.message); return; }
+        modalTraduccion(lista, mapa);
+    }
+    function modalTraduccion(lista, mapa) {
+        const capa = document.createElement('div');
+        capa.id = 'md-modal'; capa.className = 'md-modal';
+        capa.setAttribute('role', 'dialog'); capa.setAttribute('aria-modal', 'true');
+        const OPC = [['directa', 'Directa'], ['gastronomica', 'Gastronómica'], ['corta', 'Corta']];
+        capa.innerHTML = '<div class="md-ventana"><h3>🌐 Revisa las traducciones</h3><div class="md-lista">' + lista.map(it => {
+            const d = mapa[it.id];
+            let h = '<div class="md-item' + (it.seccion ? ' md-itemsec' : '') + '" data-id="' + esc(it.id) + '"><b>' + (it.seccion ? 'Sección: ' : '') + esc(it.es) + '</b>';
+            if (!d) return h + '<div class="md-error">sin respuesta: se queda como estaba</div></div>';
+            const c = d.correccion;
+            if (c && c.hayError === true && txt(c.texto).trim() && c.texto.trim() !== it.es)
+                h += '<label class="md-corr"><input type="checkbox" class="md-cor" checked data-texto="' + esc(c.texto.trim()) + '"><span>Corregir: «' + esc(it.es) + '» → «<b>' + esc(c.texto.trim()) + '</b>»</span></label>';
+            const ops = OPC.filter(o => txt(d[o[0]]).trim());
+            if (!it.seccion) h += ops.map((o, i) => '<label><input type="radio" name="md-' + esc(it.id) + '" value="' + o[0] + '"' + (i ? '' : ' checked') + '><span><b>' + o[1] + ':</b> ' + esc(d[o[0]]) + '</span></label>').join('');
+            const ini = it.seccion ? txt(d.corta) || txt(d.directa) : ops.length ? d[ops[0][0]] : '';
+            return h + '<textarea rows="' + (it.seccion ? 1 : 2) + '">' + esc(ini) + '</textarea></div>';
+        }).join('') + '</div><div class="md-pie"><button type="button" class="md-b" data-m="no">Cancelar</button><button type="button" class="md-b md-si" data-m="si">✔ Aplicar todo</button></div></div>';
+        document.body.appendChild(capa);
+        const cerrar = () => { capa.remove(); document.removeEventListener('keydown', tecla, true); };
+        const tecla = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(); } };
+        document.addEventListener('keydown', tecla, true);
+        capa.addEventListener('change', e => {
+            if (e.target.type !== 'radio') return;
+            const it = e.target.closest('.md-item');
+            it.querySelector('textarea').value = mapa[it.dataset.id][e.target.value];
+        });
+        capa.addEventListener('click', e => {
+            const b = e.target.closest('[data-m]');
+            if (!b) return;
+            if (b.dataset.m === 'si') {
+                const porId = {};
+                estado.menu.secciones.forEach(s => { porId[s.id] = s; s.platos.forEach(p => { porId[p.id] = p; }); });
+                const original = {}; lista.forEach(it => { original[it.id] = it.es; });
+                capa.querySelectorAll('.md-item').forEach(el => {
+                    const x = porId[el.dataset.id], ta = el.querySelector('textarea'), cor = el.querySelector('.md-cor');
+                    // Si el español cambió mientras Gemini contestaba, esa traducción ya no vale.
+                    if (!x || !ta || x.es.trim() !== original[el.dataset.id]) return;
+                    if (cor && cor.checked) x.es = cor.dataset.texto;
+                    if (ta.value.trim()) { x.en = ta.value.trim(); enRevisar.delete(el.dataset.id); }
+                });
+                cambio(true);
+            }
+            cerrar();
+        });
+        capa.querySelector('[data-m="si"]').focus();
+    }
+
+    // ---------- entrada en la pestaña ----------
+    let cargando = null;
+    async function recargar() {
+        try {
+            const { datos } = await leer();
+            estado.lista = datos.menus; estado.leido = Date.now(); estado.error = '';
+        } catch (e) { estado.error = 'No se pudieron leer los menús guardados (' + e.message + ')'; return pintarBarra(); }
+        const id = estado.menu.id, i = estado.lista.findIndex(x => x.id === id);
+        if (estado.sucio) { estado.pos = i; return pintarBarra(); }
+        const pos = i >= 0 ? i : estado.lista.length - 1;
+        if (pos >= 0) ensenar(estado.lista[pos], pos, false); else ensenar(estado.menu, -1, false);
+    }
+    async function init() {
+        const c = $('menu-dia-contenido');
+        if (!c) return;
+        if (!S) { c.textContent = 'Solo disponible en el editor de la web.'; return; }
+        montar();
+        if (!estado.menu) estado.menu = menuNuevo();
+        pintarTodo();
+        if (estado.sucio || estado.ocupado || Date.now() - estado.leido < 30000) return;
+        if (!cargando) cargando = recargar().finally(() => { cargando = null; });
+        return cargando;
+    }
+    document.addEventListener('keydown', e => {
+        const c = $('menu-dia-contenido');
+        if (!montado || !c || !c.offsetParent || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !estado.lista.length) return;
+        const t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        if (document.querySelector('#aviso-ed, [aria-modal="true"]')) return;
+        const n = estado.lista.length, p = estado.pos;
+        const a = { ArrowLeft: p < 0 ? n - 1 : p - 1, ArrowRight: p < 0 ? n : p + 1, Home: 0, End: n - 1 }[e.key];
+        if (a === undefined) return;
+        e.preventDefault();
+        mover(a);
+    });
+    window.addEventListener('beforeunload', e => { if (estado.sucio) { e.preventDefault(); e.returnValue = ''; } });
+
+    window.MenuDia = { init: init, hayCambios: () => estado.sucio || estado.ocupado === 'guardar', _estado: () => estado, _html: () => htmlImpresion(estado.menu) };
+})();
