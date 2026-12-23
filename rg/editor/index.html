@@ -3,22 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="robots" content="noindex, nofollow">
-    <script src="sitio-editor.js?v=ed01259f"></script>
-    <script src="marca.js?v=ed01259f"></script>
-    <script src="categorias.js?v=ed01259f"></script>
-    <script src="acceso.js?v=ed01259f"></script>
-    <script src="una-pestana.js?v=ed01259f"></script>
-    <script src="subir-foto.js?v=ed01259f"></script>
-    <script src="costes.js?v=ed01259f"></script>
-    <script src="menu-precios.js?v=ed01259f"></script>
-    <script src="preparar-mesas.js?v=ed01259f"></script>
-    <script src="editor-web.js?v=ed01259f"></script>
-    <script src="mapa-ids.js?v=ed01259f"></script>
-    <script src="organizador.js?v=ed01259f"></script>
-    <script src="contacto.js?v=ed01259f"></script>
-    <script src="revisar.js?v=ed01259f"></script>
-    <script src="historial.js?v=ed01259f"></script>
-    <script src="sug-historial.js?v=ed01259f"></script>
+    <script src="sitio-editor.js?v=ddd32397"></script>
+    <script src="marca.js?v=ddd32397"></script>
+    <script src="categorias.js?v=ddd32397"></script>
+    <script src="acceso.js?v=ddd32397"></script>
+    <script src="una-pestana.js?v=ddd32397"></script>
+    <script src="subir-foto.js?v=ddd32397"></script>
+    <script src="costes.js?v=ddd32397"></script>
+    <script src="menu-precios.js?v=ddd32397"></script>
+    <script src="preparar-mesas.js?v=ddd32397"></script>
+    <script src="editor-web.js?v=ddd32397"></script>
+    <script src="mapa-ids.js?v=ddd32397"></script>
+    <script src="organizador.js?v=ddd32397"></script>
+    <script src="contacto.js?v=ddd32397"></script>
+    <script src="revisar.js?v=ddd32397"></script>
+    <script src="historial.js?v=ddd32397"></script>
+    <script src="sug-historial.js?v=ddd32397"></script>
     <link rel="icon" type="image/png" href="../imagenes/icon.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Web Editor Pro</title>
@@ -35,7 +35,7 @@
         // todo el JS/CSS de golpe en cada visita.
         // OJO: esto NO afecta a los datos del menu (platos/precios) — esos se piden
         // siempre en fresco con cache:"no-store" en app.js, y eso no cambia.
-        window.__CACHE_BUST__ = '2026.11.03.3-ed01259f';
+        window.__CACHE_BUST__ = '2026.11.03.3-ddd32397';
     </script>
     <script>document.write('<link rel="stylesheet" href="styles.css?v=' + window.__CACHE_BUST__ + '">');</script>
 </head>
@@ -80,6 +80,8 @@
             <!-- Hojas imprimibles de Postres (rango 16000-16299, no salen en la web pública) -->
             <button id="tab-btn-pos-rg" class="tab-btn" onclick="switchTab('postres', this)">2.1. Postres RG</button>
             <button id="tab-btn-pos-usopen" class="tab-btn" onclick="switchTab('postres-usopen', this)">2.1. Postres USOpen</button>
+            <!-- 23 dic: menú ES/EN sin precios para imprimir (menu-dia.js, guardado en menus.json) -->
+            <button id="tab-btn-menu-dia" class="tab-btn" onclick="switchTab('menu-dia', this)">2.2. Menú</button>
             <button id="tab-btn-pro" class="tab-btn" onclick="switchTab('pro', this)">3. Traductor Pro</button>
             <button id="tab-btn-qa" class="tab-btn" onclick="switchTab('qa', this)">3.1. Preguntas y respuestas</button>
             <!-- Pestaña común a los dos restaurantes (no la oculta el Enable/Disable de RESTAURANTES_CONFIG). -->
@@ -215,6 +217,10 @@
              menu-especial.js y config.js/WEBAPP_URL_MENUS_ESPECIALES). El contenido lo construye
              menu-especial.js dentro de #menu-especial-contenido, igual que ya hace
              sugerencias-print.js con #sugerencias-contenido. -->
+        <div id="tab-menu-dia" class="tab-content" style="display: none;">
+            <div id="menu-dia-contenido"></div>
+        </div>
+
         <div id="tab-menu-especial" class="tab-content" style="display: none;">
             <div id="menu-especial-contenido"></div>
         </div>
@@ -562,6 +568,7 @@
         document.write('<scr' + 'ipt src="sugerencias-print.js?v=' + __v + '"></scr' + 'ipt>');
         document.write('<scr' + 'ipt src="postres-print.js?v=' + __v + '"></scr' + 'ipt>');
         document.write('<scr' + 'ipt src="menu-especial.js?v=' + __v + '"></scr' + 'ipt>');
+        document.write('<scr' + 'ipt src="menu-dia.js?v=' + __v + '"></scr' + 'ipt>');
     </script>
 
     <div id="loading-overlay" class="loading-overlay">
@@ -615,7 +622,7 @@
             // pestaña -- aunque solo tardase el tiempo de esa petición ligera (2-3s), daba la
             // sensación de que recargaba todo de cero. Ahora Menú Especial gestiona su propio
             // overlay (mostrarCargando() en menu-especial.js), que sí sabe si hace falta o no.
-            if (loader && tabId !== 'menu-especial') loader.style.display = 'flex';
+            if (loader && tabId !== 'menu-especial' && tabId !== 'menu-dia') loader.style.display = 'flex';
 
             try {
                 const esEditorActual = document.getElementById('tab-editor').style.display !== 'none' || document.getElementById('tab-editor').classList.contains('active');
@@ -664,7 +671,7 @@
                 // propios datos por separado (ver MenuEspecial.init() más abajo). Por eso tardaba
                 // mucho más que el resto de pestañas y parecía quedarse colgada en "Cargando
                 // datos...". Ahora Menú Especial no toca window.currentMode en absoluto.
-                if (tabId === 'menu-especial') {
+                if (tabId === 'menu-especial' || tabId === 'menu-dia') {
                     // no-op: se deja window.currentMode tal cual estaba
                 } else if (tabId === 'sugerencias-usopen' || tabId === 'editor-usopen' || tabId === 'postres-usopen') {
                     window.currentMode = 'restaurante002';
@@ -698,7 +705,7 @@
                 // CORREGIDO: se excluye 'menu-especial' de este bloque -- ver el comentario de
                 // arriba, junto al mapeo de currentMode. Esta recarga es solo para el Editor de
                 // carta normal (RG/US Open); Menú Especial nunca la necesita.
-                if (tabId !== 'menu-especial') {
+                if (tabId !== 'menu-especial' && tabId !== 'menu-dia') {
                     const necesitaRecargar = (window.currentMode !== modoAnterior) ||
                         !Array.isArray(window.datosLocales) || window.datosLocales.length === 0;
                     if (necesitaRecargar && typeof window.cargar === 'function') {
@@ -715,6 +722,9 @@
                     if (typeof window.renderHojaPostres === 'function') window.renderHojaPostres('restaurante001');
                 } else if (tabId === 'postres-usopen') {
                     if (typeof window.renderHojaPostres === 'function') window.renderHojaPostres('restaurante002');
+                } else if (tabId === 'menu-dia') {
+                    // Sin await: la pestaña se ve ya y los menús guardados llegan solos (menus.json).
+                    if (window.MenuDia) window.MenuDia.init();
                 } else if (tabId === 'qa') {
                     if (window.UI && typeof window.UI.renderQA === 'function') window.UI.renderQA();
                 } else if (tabId === 'menu-especial') {
@@ -780,6 +790,7 @@
                 'tab-btn-sug-rg': 'sugerencias',
                 'tab-btn-pro': 'pro',
                 'tab-btn-qa': 'qa',
+                'tab-btn-menu-dia': 'menu-dia',
                 'tab-btn-usopen': 'editor-usopen',
                 'tab-btn-sug-usopen': 'sugerencias-usopen',
                 'tab-btn-pos-rg': 'postres',
