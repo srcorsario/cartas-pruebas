@@ -52,6 +52,29 @@ const REGLA_EXPLICACION_TERMINOS_NO_UNIVERSALES = 'REGLA DE EXPLICACIÓN PARA T�
 window.PROMPTS = {
 
     // ---------------------------------------------------------
+    // 23 dic, usado en menu-dia.js > traducirTodo(): un menú entero en UNA llamada: corrección ortográfica +
+    // 3 opciones de inglés por plato. lista = [{ id, es, seccion?: true }]
+    // ---------------------------------------------------------
+    menuDia: (lista) => `Actúa como un traductor profesional de menús de restaurantes. Te paso un menú completo, tal como lo ha escrito en español el encargado del restaurante. Trabaja TODOS los elementos de esta lista:
+${JSON.stringify(lista)}
+
+Los elementos con "seccion":true son títulos de sección del menú, no platos: usa el término habitual en inglés (por ejemplo "Starters", "Main course", "Dessert") en las tres opciones.
+
+Para CADA elemento:
+1. REVISIÓN ORTOGRÁFICA del español. Corrige las faltas claras (letras cambiadas o que faltan, tildes). Ten en cuenta también ingredientes, salsas o platos extranjeros o regionales que a veces se escriben "como suenan" (por ejemplo, "waquinicu" por "yakiniku"): si reconoces el nombre real, trátalo como una falta a corregir. Sé conservador: si es un nombre poco habitual o casero, o una forma válida de escribirlo, y no reconoces a qué otro nombre se puede referir, NO lo marques. No cambies el estilo, ni las mayúsculas, ni añadas ingredientes. Si hay falta: "correccion":{"hayError":true,"texto":"texto COMPLETO corregido"}. Si no: "correccion":{"hayError":false,"texto":"texto original tal cual"}.
+2. TRES TRADUCCIONES al inglés, entendiendo lo que el plato es realmente aunque el original tenga una falta:
+   - "directa": directa/literal (aplica la regla de explicación si hace falta).
+   - "gastronomica": gastronómica/descriptiva, más elegante (aplica la regla de explicación si hace falta).
+   - "corta": corta/concisa, estilo menú (SIN explicación añadida).
+
+${REGLA_FIDELIDAD_CARNES}
+${REGLA_EXPLICACION_TERMINOS_NO_UNIVERSALES}
+${REGLA_NO_CONTAMINACION_LOTE}
+${REGLA_COMILLAS_JSON}
+Devuelve cada "id" EXACTAMENTE como te lo doy, sin omitir ningún elemento. Responde EXCLUSIVAMENTE con un objeto JSON válido, sin texto adicional ni markdown. Estructura exacta:
+{"items":[{"id":"...","correccion":{"hayError":false,"texto":"..."},"directa":"...","gastronomica":"...","corta":"..."}]}`,
+
+    // ---------------------------------------------------------
     // Usado en app.js > generarTraduccionEN()
     // Genera 3 opciones de traducción al inglés del nombre del plato/vino, con revisión
     // ortográfica previa del español (NUEVO 18 sept) y explicación del plato cuando haga falta
