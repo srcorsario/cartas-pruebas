@@ -18,7 +18,7 @@
 (function () {
     'use strict';
     window.APP_VERSIONS = window.APP_VERSIONS || {};
-    window.APP_VERSIONS.menuDia = '1.7.0'; // 24 dic: lo que va entre paréntesis en los platos sale más pequeño (75 %, ajustable), recuadro más grande (180 x 278 mm) y animación al traducir. 1.6.0: al pulsar un color sale una ventanita con los ya usados en el menú (y dónde), para repetirlo con un clic. 1.5.0: adornos a los lados de los títulos de sección (8 a elegir o ninguno, con su color). 1.4.0: logos cargados del PC (se guardan para otros menús), con tamaño y posición; las bebidas incluidas dicen que es una. 1.3.0: logo arriba, el del Menú Especial, con casilla para quitarlo. 1.2.0: precio (casilla, sin él de serie) y línea de bebida («Bebida no incluida» de serie, editable). 1.1.0: solo se traduce lo que falta, colores a elegir (marrón de serie), subrayar secciones, recuadro de tamaño fijo, platos repetidos se rellenan solos y confirmación de alérgenos por cocina. 1.0.0: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
+    window.APP_VERSIONS.menuDia = '1.7.1'; // 24 dic: los menús nuevos salen con «Segundos» y «Postres» en plural. 1.7.0: lo que va entre paréntesis en los platos sale más pequeño (75 %, ajustable), recuadro más grande (180 x 278 mm) y animación al traducir. 1.6.0: al pulsar un color sale una ventanita con los ya usados en el menú (y dónde), para repetirlo con un clic. 1.5.0: adornos a los lados de los títulos de sección (8 a elegir o ninguno, con su color). 1.4.0: logos cargados del PC (se guardan para otros menús), con tamaño y posición; las bebidas incluidas dicen que es una. 1.3.0: logo arriba, el del Menú Especial, con casilla para quitarlo. 1.2.0: precio (casilla, sin él de serie) y línea de bebida («Bebida no incluida» de serie, editable). 1.1.0: solo se traduce lo que falta, colores a elegir (marrón de serie), subrayar secciones, recuadro de tamaño fijo, platos repetidos se rellenan solos y confirmación de alérgenos por cocina. 1.0.0: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
 
     const S = window.EDITOR_SITIO || null;
     const $ = (id) => document.getElementById(id);
@@ -157,7 +157,7 @@
         const estilo = {};
         if (estado.menu) CAMPOS_ESTILO.forEach(c => { estilo[c] = estado.menu[c]; });
         const sec = (es, en) => ({ es, en, platos: [platoVacio(), platoVacio(), platoVacio()] });
-        return normalizar(Object.assign(estilo, { secciones: [sec('Entrantes', 'Starters'), sec('Segundo', 'Main course'), sec('Postre', 'Dessert')] }));
+        return normalizar(Object.assign(estilo, { secciones: [sec('Entrantes', 'Starters'), sec('Segundos', 'Main courses'), sec('Postres', 'Desserts')] }));
     }
     const conTexto = (p) => !!(p.es.trim() || p.en.trim());
     const hayPlatos = (m) => m.secciones.some(s => s.platos.some(conTexto));
