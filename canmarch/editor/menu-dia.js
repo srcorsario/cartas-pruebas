@@ -18,7 +18,7 @@
 (function () {
     'use strict';
     window.APP_VERSIONS = window.APP_VERSIONS || {};
-    window.APP_VERSIONS.menuDia = '1.5.0'; // 23 dic: adornos a los lados de los títulos de sección (8 a elegir o ninguno, con su color). 1.4.0: logos cargados del PC (se guardan para otros menús), con tamaño y posición; las bebidas incluidas dicen que es una. 1.3.0: logo arriba, el del Menú Especial, con casilla para quitarlo. 1.2.0: precio (casilla, sin él de serie) y línea de bebida («Bebida no incluida» de serie, editable). 1.1.0: solo se traduce lo que falta, colores a elegir (marrón de serie), subrayar secciones, recuadro de tamaño fijo, platos repetidos se rellenan solos y confirmación de alérgenos por cocina. 1.0.0: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
+    window.APP_VERSIONS.menuDia = '1.6.0'; // 24 dic: al pulsar un color sale una ventanita con los ya usados en el menú (y dónde), para repetirlo con un clic. 1.5.0: adornos a los lados de los títulos de sección (8 a elegir o ninguno, con su color). 1.4.0: logos cargados del PC (se guardan para otros menús), con tamaño y posición; las bebidas incluidas dicen que es una. 1.3.0: logo arriba, el del Menú Especial, con casilla para quitarlo. 1.2.0: precio (casilla, sin él de serie) y línea de bebida («Bebida no incluida» de serie, editable). 1.1.0: solo se traduce lo que falta, colores a elegir (marrón de serie), subrayar secciones, recuadro de tamaño fijo, platos repetidos se rellenan solos y confirmación de alérgenos por cocina. 1.0.0: nuevo: menú ES/EN sin precios, guardado por día y hora, con alérgenos, traducción de golpe y hoja A4
 
     const S = window.EDITOR_SITIO || null;
     const $ = (id) => document.getElementById(id);
@@ -403,6 +403,11 @@
 .md-decos .mdh-deco { width: 82px; height: 18px; flex: none; }
 .md-colores { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; font-size: 13px; color: #334155; }
 .md-colores label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.md-popcolor { position: absolute; z-index: 99999; background: #fff; border: 1px solid #cbd5e1; border-radius: 9px; box-shadow: 0 8px 24px rgba(15, 23, 42, .22); padding: 10px; display: flex; flex-direction: column; gap: 6px; width: 290px; box-sizing: border-box; font-size: 13px; color: #0f172a; text-align: left; }
+.md-popcolor .md-b { display: flex; align-items: center; gap: 8px; text-align: left; }
+.md-popcolor .md-b.md-act { border-color: #0d5c63; box-shadow: 0 0 0 2px #0d5c63; }
+.md-popcolor i { flex: 0 0 22px; height: 22px; border-radius: 5px; border: 1px solid rgba(0, 0, 0, .25); }
+.md-popcolor .md-otro { justify-content: center; }
 .md-colores input { width: 34px; height: 26px; padding: 1px; margin: 0; border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; cursor: pointer; }
 .md-hojacaja { border: 1px solid #cbd5e1; overflow: hidden; background: #fff; box-shadow: 0 4px 14px rgba(15, 23, 42, .12); }
 .md-hojacaja .mdh-hoja { transform-origin: 0 0; }
@@ -559,7 +564,34 @@
         if (estado.pos >= 0) estado.pos = estado.lista.findIndex(x => x.id === estado.menu.id);
         if (hecho && estado.menu.logo === l.id) { estado.menu.logo = ''; cambio(true); } else pintarTodo();
     }
+    // ventanita de colores: los ya usados en el menú (con dónde están) u «Otro color…» (selector del navegador)
+    let popColor = null;
+    function cerrarColores() { if (popColor) { popColor.remove(); popColor = null; } }
+    function abrirColores(input) {
+        cerrarColores();
+        const usados = new Map();
+        Object.keys(COLORES).forEach(c => { const v = estado.menu[c]; if (!usados.has(v)) usados.set(v, []); usados.get(v).push(COLORES[c][1]); });
+        const p = popColor = document.createElement('div');
+        p.className = 'md-popcolor';
+        p.innerHTML = '<b>' + esc(COLORES[input.dataset.campo][1]) + ' · ya usados en este menú</b>' +
+            [...usados].map(([v, donde]) => '<button type="button" class="md-b' + (v === input.value ? ' md-act' : '') + '" data-v="' + v + '"><i style="background:' + v + '"></i>' + esc(donde.join(', ')) + '</button>').join('') +
+            '<button type="button" class="md-b md-otro">🎨 Otro color…</button>';
+        document.body.appendChild(p);
+        const r = input.getBoundingClientRect();
+        p.style.left = window.scrollX + Math.max(8, Math.min(r.left, document.documentElement.clientWidth - p.offsetWidth - 8)) + 'px';
+        p.style.top = window.scrollY + (r.bottom + p.offsetHeight + 6 > window.innerHeight && r.top > p.offsetHeight + 6 ? r.top - p.offsetHeight - 6 : r.bottom + 6) + 'px';
+        p.addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            cerrarColores();
+            if (b.dataset.v) { input.value = b.dataset.v; input.dispatchEvent(new Event('input', { bubbles: true })); return; }
+            input.dataset.nativo = '1';
+            try { input.showPicker(); } catch (x) { input.click(); }
+            delete input.dataset.nativo;
+        });
+    }
     function pintarForm() {
+        cerrarColores();
         const m = estado.menu, num = (c, t) => campo(t, c, m[c], 'md-num', 'type="number" min="' + LIMITES[c][0] + '" max="' + LIMITES[c][1] + '"');
         $('md-form').innerHTML = '<datalist id="md-conocidos">' + [...conocidos().values()].map(p => '<option value="' + esc(p.es.trim()) + '">').join('') + '</datalist><div class="md-caja"><div class="md-fila">' + campo('Título (ES)', 'titulo.es', m.titulo.es) + campo('Título (EN)', 'titulo.en', m.titulo.en) + '</div>' +
             '<div class="md-fila" style="margin-top:8px"><label>Fuente<select data-campo="fuente">' + FUENTES.map(f => '<option' + (f === m.fuente ? ' selected' : '') + '>' + f + '</option>').join('') + '</select></label>' +
@@ -667,6 +699,8 @@
     function cambio(form) { estado.sucio = true; pintarBarra(); if (form) pintarForm(); else pintarTraducir(); pintarPrevia(); }
     function desplazar(lista, x, d) { const i = lista.indexOf(x), j = i + d; if (j < 0 || j >= lista.length) return false; lista.splice(i, 1); lista.splice(j, 0, x); return true; }
     async function alPulsar(e) {
+        const et = e.target.closest('.md-colores label'), col = et && et.querySelector('input[type="color"]');
+        if (col && !col.dataset.nativo) { e.preventDefault(); return abrirColores(col); }
         const b = e.target.closest('[data-ac]');
         if (!b || b.disabled) return;
         const ac = b.dataset.ac, m = estado.menu, d = donde(b), lista = d.p ? d.s.platos : m.secciones, x = d.p || d.s;
@@ -866,6 +900,8 @@
         if (!cargando) cargando = recargar().finally(() => { cargando = null; });
         return cargando;
     }
+    document.addEventListener('mousedown', e => { if (popColor && !popColor.contains(e.target)) cerrarColores(); }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarColores(); }, true);
     document.addEventListener('keydown', e => {
         const c = $('menu-dia-contenido');
         if (!montado || !c || !c.offsetParent || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !estado.lista.length) return;
