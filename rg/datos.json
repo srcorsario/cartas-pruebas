@@ -2,7 +2,7 @@
   "formato": 1,
   "restaurante": "rg",
   "generado": "2026-11-02T11:50:50",
-  "guardado": "2026-11-21T19:45:59.644Z",
+  "guardado": "2027-01-02T11:44:23.859Z",
   "ocultas": [],
   "idiomas": [],
   "estructura": {
@@ -6028,7 +6028,7 @@
         }
     },
     {
-        "id": "12301", "activa": "si", "precio": "19.50", "precioMedia": "",
+        "id": "12301", "activa": "no", "precio": "19.50", "precioMedia": "",
         "carpeta": "entrantes", "archivo": "",
         "alergenos": ["LACTOSA", "FRUTOSCASCARA", "SULFITOS"], "opcionesInactivas": [],
         "nombre": {
@@ -6657,7 +6657,7 @@
         }
     },
     {
-        "id": "12502", "activa": "no", "precio": "26.00", "precioMedia": "",
+        "id": "12502", "activa": "si", "precio": "26.00", "precioMedia": "",
         "carpeta": "arroz", "archivo": "",
         "alergenos": ["GLUTEN", "PESCADO", "MOLUSCO", "CRUSTACEO"], "opcionesInactivas": [],
         "nombre": {
@@ -8665,7 +8665,7 @@
         }
     },
     {
-        "id": "12826", "activa": "no", "precio": "24.00", "precioMedia": "",
+        "id": "12826", "activa": "si", "precio": "24.00", "precioMedia": "",
         "carpeta": "carne", "archivo": "",
         "alergenos": ["GLUTEN", "HUEVO", "CACAHUETE", "SOJA", "LACTOSA", "FRUTOSCASCARA", "APIO", "MOSTAZA", "SESAMO", "SULFITOS", "ALTRAMUCES"], "opcionesInactivas": [],
         "nombre": {
